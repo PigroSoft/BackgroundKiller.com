@@ -2,6 +2,11 @@
 
 The version number and date live in `public/version.js`. To release, change them there and add an entry here. Keep `public/CHANGELOG.txt` the same as this file.
 
+## 1.0.24, 7 December 2026
+
+- Fixed a graphic on a plain white background losing part of itself. The cleanup that clears backdrop haze treated anything within 18 levels of the border colour as backdrop, so a cream page on pure white leaked into the page and erased a corner of it. How strict that test is now follows how even the border really is: a flat white background gets a tight limit, a noisy studio sweep keeps the loose one. Photos come out exactly as before.
+- On a flat backdrop, pixels that are exactly the backdrop colour are now cleared even right beside the subject.
+
 ## 1.0.23, 21 November 2026
 
 - The BK icon (browser tab, home screen and installed app) now matches the logo: slanted letters with a drop shadow, a red K and the claw slashes underneath.

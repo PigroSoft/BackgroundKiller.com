@@ -302,11 +302,18 @@
      that sits away from what the model is sure about. Pixels near the subject keep their soft edge. */
   function backdropGuard(rgba, p, alpha, w, h, blur, big) {
     var n = w * h, i, x, y, tol = 18, ring = [], r = [], g2 = [], b = [];
+    /* How even the border is decides how strict "backdrop colored" is: a flat graphic on pure white gets a tight limit,
+       so a cream page on white is not mistaken for backdrop, and a noisy studio sweep keeps the loose one. */
     for (x = 0; x < w; x++) { ring.push(x); ring.push((h - 1) * w + x); }
     for (y = 1; y < h - 1; y++) { ring.push(y * w); ring.push(y * w + w - 1); }
     for (i = 0; i < ring.length; i++) { var o = ring[i] * 4; r.push(rgba[o]); g2.push(rgba[o + 1]); b.push(rgba[o + 2]); }
     function med(a) { a.sort(function (m, k) { return m - k; }); return a[a.length >> 1]; }
-    var mr = med(r), mg = med(g2), mb = med(b);
+    var mr = med(r), mg = med(g2), mb = med(b), devs = [];
+    for (i = 0; i < r.length; i++) devs.push(Math.max(Math.abs(r[i] - mr), Math.abs(g2[i] - mg), Math.abs(b[i] - mb)));
+    devs.sort(function (m, k) { return m - k; });
+    var spread = devs[Math.floor(devs.length * 0.9)];
+    tol = Math.max(4, Math.min(18, Math.round(spread * 2 + 3)));
+    var flat = tol <= 6;
     function like(k) { var o = k * 4; return Math.max(Math.abs(rgba[o] - mr), Math.abs(rgba[o + 1] - mg), Math.abs(rgba[o + 2] - mb)) <= tol; }
     var hit = 0; for (i = 0; i < ring.length; i++) if (like(ring[i])) hit++;
     if (hit < ring.length * 0.6) return false;
@@ -329,7 +336,10 @@
     if (cnt < n * 0.005) return false;   // the model found nothing solid: do not risk erasing the subject
     var near = blur(sure, Math.max(3, Math.round(big * 0.008)));
     for (i = 0; i < n; i++) {
-      if (!seen[i] || near[i] >= 0.004) continue;
+      if (!seen[i]) continue;
+      /* On a flat backdrop, pixels that are the backdrop color to the last digit are backdrop, even right beside the subject. */
+      if (flat && Math.max(Math.abs(rgba[i * 4] - mr), Math.abs(rgba[i * 4 + 1] - mg), Math.abs(rgba[i * 4 + 2] - mb)) <= 2) { alpha[i] = 0; continue; }
+      if (near[i] >= 0.004) continue;
       var k = (p[i] - 0.85) / 0.12; k = k < 0 ? 0 : k > 1 ? 1 : k;
       alpha[i] = alpha[i] * k;
     }
