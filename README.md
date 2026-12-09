@@ -12,7 +12,7 @@ A free background remover that runs entirely in your browser. There is no server
 - **Previews on a transparent checkerboard** by default. Switch the preview to a dark mat, and choose a transparent, white, black or custom colour background for the download.
 - **Full-size downloads** as PNG or WebP, matching your original pixels, with an option to trim to the subject. Copy the result to the clipboard in one click.
 - **Batch mode.** Drop in 20 or more photos, keep adding while others are still cutting, then download a zip or save straight to a folder. It can notify you when the batch finishes.
-- **Fixes for tricky photos.** Four other ways to run the model (keep proportions, zoom in on the subject, double check, boost contrast), an edge slider, and Erase and Restore brushes with undo and redo.
+- **Fixes for tricky photos.** One button that runs the model a few other ways and shows the results side by side to pick from, an edge slider, and Erase and Restore brushes with undo and redo.
 - **Works on phones.** The layout is built for narrow screens as well as desktops.
 - **Works offline.** After the first visit it opens and cuts with no connection, and your browser can install it as an app (a manifest and a small service worker, `public/sw.js`).
 

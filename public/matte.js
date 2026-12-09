@@ -108,7 +108,7 @@
     return { w: w, h: h, alpha: alpha, fg: fg };
   }
   // ---- Unmixing result (used where the background is smooth) ----
-  var TUNE = { tau: 0.05, rOut: 0.03, rIn: 0.006, iters: 3, toe: 0.03, pf: 3, pb: 2, smooth: 1, kv: 15, vlo: 0.003, vhi: 0.012, hiT: 0.5, rP: 0.012, pLo: 0.02, pHi: 0.2 };
+  var TUNE = { tau: 0.05, rOut: 0.03, rIn: 0.006, iters: 3, toe: 0.03, pf: 3, pb: 2, smooth: 1, kv: 15, vlo: 0.003, vhi: 0.012, hiT: 0.5, rP: 0.012, pLo: 0.02, pHi: 0.2, sLo: 0.25, sHi: 0.6 };
   /* rgba: Uint8ClampedArray w*h*4 of the photo at working size. p: Float32Array w*h, mask 0..1 at the same size.
      Returns { w, h, alpha: Uint8ClampedArray, fg: Uint8ClampedArray (RGBA, A = where to use the cleaned color) }. */
   function refineNew(rgba, p, w, h, opts) {
@@ -141,7 +141,7 @@
     er = null; dl = null; hiM = null; midM = null;
     // 2. Unmix: estimate local foreground and background colors, then solve alpha per pixel.
     var radii = [Math.round(big * 0.04), Math.round(big * 0.012), Math.round(big * 0.005)].slice(0, T.iters);
-    var uvar = null;
+    var uvar = null, sep = null;
     var F = null, B = null, inv = new Float32Array(n), fa = new Float32Array(n), ba = new Float32Array(n);
     for (it = 0; it < radii.length; it++) {
       var r = Math.max(2, radii[it]);
@@ -161,7 +161,8 @@
       for (i = 0; i < n; i++) g2[i] = gray[i] * gray[i] * inv[i];
       var bG2 = blur(g2, r);
       if (it === Math.min(1, radii.length - 1)) { uvar = new Float32Array(n); for (i = 0; i < n; i++) { var bgl = 0.299 * B[0][i] + 0.587 * B[1][i] + 0.114 * B[2][i]; var vv0 = bG2[i] / (bInv[i] + 1e-4) - bgl * bgl; uvar[i] = vv0 < 0 ? 0 : vv0; } }
-      var An = new Float32Array(n), tau = T.tau, kv = T.kv;
+      var An = new Float32Array(n), tau = T.tau, kv = T.kv, last = it === radii.length - 1;
+      if (last) sep = new Float32Array(n);
       for (i = 0; i < n; i++) {
         if (state[i] !== 0) { An[i] = A[i]; continue; }
         var d0 = F[0][i] - B[0][i], d1 = F[1][i] - B[1][i], d2 = F[2][i] - B[2][i];
@@ -172,6 +173,7 @@
         var bg = 0.299 * B[0][i] + 0.587 * B[1][i] + 0.114 * B[2][i];
         var varB = bG2[i] / (bInv[i] + 1e-4) - bg * bg; if (varB < 0) varB = 0;
         var conf = dd / (dd + tau + kv * varB);
+        if (last) sep[i] = conf;
         An[i] = conf * au + (1 - conf) * A[i];
       }
       if (T.smooth) {
@@ -215,7 +217,7 @@
       }
       fg[j + 3] = (a > 0.9 ? (0.985 - a) / 0.085 : 1) * 255;
     }
-    return { w: w, h: h, alpha: alpha, fg: fg, uvar: uvar, state: state };
+    return { w: w, h: h, alpha: alpha, fg: fg, uvar: uvar, state: state, sep: sep };
   }
 
   /* Blend the two: the unmixing result where the background around the subject is smooth, the plain guided result
@@ -229,6 +231,20 @@
     var u = new Float32Array(n), lo = T.vlo, hi = T.vhi;
     for (i = 0; i < n; i++) { var t = (nu.uvar[i] - lo) / (hi - lo); t = t < 0 ? 0 : t > 1 ? 1 : t; u[i] = 1 - t * t * (3 - 2 * t); }
     u = blur(u, Math.max(4, Math.round(big * 0.01)));
+    /* Unmixing only knows more than the plain result where it trusts its own answer, which needs the subject and the
+       background to differ in color. Dark hair on a pale wall does; a cream top on a white sheet does not. Where it is
+       unsure it falls back to a blurred mask, which shows as a soft fringe, so use the plain result there instead.
+       This weight gets only a light blur, so trust at a strong edge does not leak onto a weak one beside it. */
+    if (nu.sep) {
+      var cf = new Float32Array(n);
+      for (i = 0; i < n; i++) {
+        if (nu.state[i] !== 0) { cf[i] = 1; continue; }
+        var c = (nu.sep[i] - T.sLo) / (T.sHi - T.sLo); c = c < 0 ? 0 : c > 1 ? 1 : c;
+        cf[i] = c * c * (3 - 2 * c);
+      }
+      cf = blur(cf, Math.max(2, Math.round(big * 0.002)));
+      for (i = 0; i < n; i++) u[i] *= cf[i];
+    }
     var alpha = new Uint8ClampedArray(n), fg = new Uint8ClampedArray(n * 4);
     for (i = 0, j = 0; i < n; i++, j += 4) {
       var m = nu.state[i] === 1 || nu.state[i] === 2 ? 1 : u[i];   // certain pixels agree in both anyway

@@ -108,7 +108,7 @@ FAQ = [
     ("Can I do a lot of photos at once?",
      'Yes. Drop in 20 or more at once, or add more while others are still cutting. The newest opens right away, the rest keep going in the background, and the little previews at the bottom jump between them. When they are done, Download all gives you one zip of full-size cutouts. This is handy for <a href="/product-photo-background-remover">product photos</a>.'),
     ("What if the cutout is wrong?",
-     "Open Something fishy? and try another way. There are four: keep proportions, zoom in on the subject, double check, and boost contrast. Each runs the model differently, and you can switch back to the first try at any time. Then tidy anything left with Erase and Restore."),
+     "Click Try other ways under Something fishy? It runs the model a few other ways, zoomed in on the subject, checked twice, and with more contrast, and shows each result as a small preview. Pick the one that looks best, or go back to the first try. Then tidy anything left with Erase and Restore."),
     ("Does it work offline?",
      "Yes, after your first visit. The page keeps its own files and the cutout model is saved once in your browser, so it opens and cuts without a connection. To get an app icon, use Install app in Chrome or Edge, or Add to Home Screen in Safari."),
     ("Can I host it myself?",

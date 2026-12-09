@@ -163,6 +163,7 @@
   function jobFor(it) {
     if (it.status === 'queued') return { it: it, method: 'standard' };
     if (it.status === 'done' && it.rerun && !it.running) return { it: it, method: it.rerun };
+    if (it.status === 'done' && it.tries && it.tries.length && !it.running) return { it: it, method: it.tries[0] };
     return null;
   }
   /* The photo on screen goes first, then the rest in the order they were added. */
@@ -171,7 +172,7 @@
     for (var i = 0; i < items.length; i++) { j = jobFor(items[i]); if (j) return j; }
     return null;
   }
-  function jobsWaiting() { return items.filter(function (x) { return x.status === 'queued' || (x.status === 'done' && x.rerun && !x.running); }).length; }
+  function jobsWaiting() { return items.filter(function (x) { return x.status === 'queued' || (x.status === 'done' && (x.rerun || (x.tries && x.tries.length)) && !x.running); }).length; }
   function waitingNote() { return { text: 'Next in line', sub: 'Other photos are being cut out first. This one starts as soon as it can.' }; }
   function wantWorkers() {
     if (!workersOk || (pool[0] && pool[0].main)) return 1;
@@ -210,6 +211,7 @@
     slot.busy = true;
     var it = job.it, method = job.method, first = it.status === 'queued', t0 = Date.now();
     if (first) it.status = 'cutting'; else it.running = method;
+    if (it.tries) it.tries = it.tries.filter(function (m) { return m !== method; });
     it.t0 = Date.now(); renderTray();
     if (current === it) render();
     try {
@@ -429,7 +431,56 @@
     }
     it.rerun = method; render(); processQueue();
   }
-  document.querySelectorAll('.method').forEach(function (b) { b.onclick = function () { setMethod(b.dataset.method); }; });
+  /* One button tries every other way in the background. Each result shows as a small preview, so people pick by eye
+     instead of guessing what a method does. Keeping proportions only differs for wide or tall photos. */
+  var WAYS = { standard: 'First try', zoom: 'Zoomed in', flip: 'Double checked', contrast: 'More contrast', keep: 'Proportions kept' };
+  function waysFor(it) {
+    var r = it.w / it.h, list = ['zoom', 'flip', 'contrast'];
+    if (r > 1.25 || r < 0.8) list.push('keep');
+    return list;
+  }
+  $('tryOthers').onclick = function () {
+    var it = current; if (!it || it.status !== 'done') return;
+    it.tries = waysFor(it).filter(function (m) { return !it.masks[m]; });
+    updateButtons(); processQueue();
+  };
+  function wayThumb(it, m) {
+    it.wayThumbs = it.wayThumbs || {};
+    if (it.wayThumbs[m]) return it.wayThumbs[m];
+    var src = it.img || it.small; if (!src) return '';
+    var s = 150 / Math.max(it.w, it.h), c = newCanvas(Math.max(1, Math.round(it.w * s)), Math.max(1, Math.round(it.h * s))), x = c.getContext('2d');
+    x.drawImage(src, 0, 0, c.width, c.height);
+    var mt = it.mattes[m], a, aw, ah;
+    if (mt) { aw = mt.w; ah = mt.h; a = mt.alpha; } else { aw = SIZE; ah = SIZE; a = it.masks[m]; }
+    var ac = newCanvas(aw, ah), ax = ac.getContext('2d'), id = ax.createImageData(aw, ah);
+    for (var i = 0, j = 3; i < a.length; i++, j += 4) id.data[j] = a[i];
+    ax.putImageData(id, 0, 0);
+    x.globalCompositeOperation = 'destination-in'; x.drawImage(ac, 0, 0, c.width, c.height);
+    return (it.wayThumbs[m] = c.toDataURL());
+  }
+  function renderWays(it, ok) {
+    var box = $('ways'), btn = $('tryOthers');
+    var list = ok ? ['standard'].concat(waysFor(it)) : [];
+    var tried = ok && list.some(function (m) { return m !== 'standard' && (it.masks[m] || (it.tries && it.tries.indexOf(m) >= 0) || it.running === m); });
+    var working = ok && ((it.tries && it.tries.length) || it.running);
+    btn.hidden = tried; btn.disabled = !ok;
+    $('waysSub').textContent = tried ? (working ? 'Trying other ways. Pick the one that looks best.' : 'Pick the one that looks best.') : 'Not happy with the cut? Try a few other ways, then pick the one that looks best.';
+    box.hidden = !tried; if (!tried) { box.innerHTML = ''; return; }
+    var key = it.id + '|' + it.method + '|' + list.map(function (m) { return m + (it.masks[m] ? 1 : 0); }).join(',');
+    if (box.dataset.key === key) return;
+    box.dataset.key = key; box.innerHTML = '';
+    list.forEach(function (m) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'way';
+      var have = !!it.masks[m]; b.disabled = !have;
+      b.setAttribute('aria-pressed', it.method === m ? 'true' : 'false');
+      var th = document.createElement('span'); th.className = 'way-thumb';
+      if (have) { var u = wayThumb(it, m); if (u) { th.style.setProperty('--wt', 'url(' + u + ')'); th.classList.add('has'); } } else th.classList.add('pending');
+      var lb = document.createElement('span'); lb.className = 'way-label'; lb.textContent = have ? WAYS[m] : WAYS[m] + '…';
+      b.append(th, lb);
+      b.onclick = function () { setMethod(m); };
+      box.appendChild(b);
+    });
+  }
 
   /* ---------- Compositing ---------- */
   function lut() {
@@ -673,7 +724,7 @@
     document.body.classList.toggle('working', items.length > 0);
     var nd = items.filter(function (i) { return i.status === 'done'; }).length;
     $('saveAll').disabled = nd < 2; $('saveAll').textContent = nd >= 2 ? 'Download all ' + nd + ' as .zip' : 'Download all as .zip';
-    document.querySelectorAll('.method').forEach(function (b) { b.disabled = !ok; b.setAttribute('aria-pressed', ok && it.method === b.dataset.method ? 'true' : 'false'); b.classList.toggle('has', !!(ok && it.masks[b.dataset.method])); });
+    renderWays(it, ok);
     document.querySelectorAll('input[name="tool"]').forEach(function (r) { r.disabled = !ok; });
     $('brush').disabled = !ok || opts.tool === 'none';
     $('undoBtn').disabled = !ok || !it.strokes.length;
