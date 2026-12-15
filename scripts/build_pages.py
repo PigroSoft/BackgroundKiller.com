@@ -96,7 +96,7 @@ FAQ = [
     ("Do you upload my photo?",
      'No. The cutout model runs in your browser, on your own computer, and the page never sends your photo anywhere. The model is about 47 MB, so it downloads the first time you visit and is saved for next time. You can check this yourself: <a href="/privacy#check">here is how</a>.'),
     ("How big can the download be?",
-     "It matches your original photo, pixel for pixel. Nothing is scaled down. Very large photos use a lot of memory, so on an older phone a huge image may fail. If that happens, try a smaller version."),
+     "It matches your original photo, pixel for pixel. Nothing is scaled down."),
     ("How do I remove the background from a photo?",
      'Click Upload image, or drop a photo on the page, and wait a moment for the cutout. Then press Download full size. For a white, black or colored background, open Clean getaway and pick one first. <a href="/remove-background-from-image">The full steps are here</a>.'),
     ("Which files work?",
