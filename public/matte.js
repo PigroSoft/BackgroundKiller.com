@@ -7,7 +7,8 @@
       and hair that the model mask misses. It runs a few times, because a better alpha gives better color estimates.
    3. Where foreground and background look alike, the unmixing is unreliable, so the guided mask is kept there.
    4. Foreground colors are cleaned so the old background does not leave a halo on semi-transparent pixels.
-   5. Where the background near the subject is busy, unmixing is unreliable, so the guided result is used there. */
+   5. Where the background near the subject is busy, unmixing is unreliable, so the guided result is used there.
+   6. Soft edges are kept only where the photo shows hair, fur or blur. Everywhere else the edge becomes a clean line. */
 (function (g) {
   function box(src, w, h, r, out, tmp) {
     // Mean filter with edge-normalised window, separable, running sums.
@@ -108,7 +109,7 @@
     return { w: w, h: h, alpha: alpha, fg: fg };
   }
   // ---- Unmixing result (used where the background is smooth) ----
-  var TUNE = { tau: 0.05, rOut: 0.03, rIn: 0.006, iters: 3, toe: 0.03, pf: 3, pb: 2, smooth: 1, kv: 15, vlo: 0.003, vhi: 0.012, hiT: 0.5, rP: 0.012, pLo: 0.02, pHi: 0.2, sLo: 0.25, sHi: 0.6 };
+  var TUNE = { tau: 0.05, rOut: 0.03, rIn: 0.006, iters: 3, toe: 0.03, pf: 3, pb: 2, smooth: 1, kv: 15, vlo: 0.003, vhi: 0.012, hiT: 0.5, rP: 0.012, pLo: 0.02, pHi: 0.2, sLo: 0.25, sHi: 0.6, dLo: 0.007, dHi: 0.013, cLo: 0.05, cHi: 0.075 };
   /* rgba: Uint8ClampedArray w*h*4 of the photo at working size. p: Float32Array w*h, mask 0..1 at the same size.
      Returns { w, h, alpha: Uint8ClampedArray, fg: Uint8ClampedArray (RGBA, A = where to use the cleaned color) }. */
   function refineNew(rgba, p, w, h, opts) {
@@ -252,7 +253,75 @@
       fg[j] = nu.fg[j] * m + base.fg[j] * (1 - m); fg[j + 1] = nu.fg[j + 1] * m + base.fg[j + 1] * (1 - m);
       fg[j + 2] = nu.fg[j + 2] * m + base.fg[j + 2] * (1 - m); fg[j + 3] = nu.fg[j + 3] * m + base.fg[j + 3] * (1 - m);
     }
+    crisp(rgba, p, base.alpha, alpha, fg, w, h, big, blur, T);
     return { w: w, h: h, alpha: alpha, fg: fg };
+  }
+  /* A soft edge has to be earned. See-through pixels are right for hair and fur, which show up in the photo as fine
+     light and dark detail. Where the photo is smooth (a lit cheek against a bright blur, a white shoulder on a white
+     wall) a soft edge is only the model being unsure, and it shows as a ghost. So measure the photo right on the edge:
+     - fine detail there: hair or fur, keep the soft result
+     - no detail, but the color changes along with the mask: an out-of-focus edge, keep a short soft ramp
+     - neither: draw a clean line where the mask crosses one half. */
+  function crisp(rgba, p, plain, alpha, fg, w, h, big, blur, T) {
+    var n = w * h, i, j, k, gray = new Float32Array(n), a, d;
+    for (i = 0, j = 0; i < n; i++, j += 4) gray[i] = (0.299 * rgba[j] + 0.587 * rgba[j + 1] + 0.114 * rgba[j + 2]) / 255;
+    var fine = blur(gray, Math.max(2, Math.round(big * 0.002)));
+    for (i = 0; i < n; i++) fine[i] = Math.abs(gray[i] - fine[i]);
+    gray = null;
+    // Film grain and sensor noise are detail too. The smoother parts of the photo show how much of it there is.
+    var even = blur(fine, Math.max(3, Math.round(big * 0.006))), hist = new Uint32Array(1000), sum = 0, grain = 0;
+    for (i = 0; i < n; i++) hist[Math.min(999, (even[i] * 10000) | 0)]++;
+    while (grain < 999 && (sum += hist[grain]) < n * 0.25) grain++;
+    var lo = Math.max(T.dLo, Math.min(T.dHi, grain / 10000 * 2.8)), hi = lo * 1.4;
+    /* Count only pixels on the edge itself, where the mask is near one half. The corner of a mouth or a dark branch
+       close by must not pass for hair. */
+    var re = Math.max(4, Math.round(big * 0.012)), on = new Float32Array(n), tmp = new Float32Array(n);
+    for (i = 0; i < n; i++) { a = 4 * p[i] * (1 - p[i]); on[i] = a * a * a + 1e-5; tmp[i] = fine[i] * on[i]; }
+    var den = blur(on, re), follow = new Float32Array(n), mp = new Float32Array(n), vp = new Float32Array(n);
+    fine = blur(tmp, re);
+    for (i = 0; i < n; i++) { fine[i] /= den[i]; mp[i] = p[i] * on[i]; vp[i] = p[i] * mp[i]; }
+    mp = blur(mp, re); vp = blur(vp, re);
+    for (i = 0; i < n; i++) { mp[i] /= den[i]; vp[i] = Math.max(0, vp[i] / den[i] - mp[i] * mp[i]) + 1e-4; }
+    // How much of the photo's color change goes hand in hand with the mask fading out?
+    for (k = 0; k < 3; k++) {
+      for (i = 0, j = k; i < n; i++, j += 4) tmp[i] = rgba[j] / 255 * on[i];
+      var mc = blur(tmp, re);
+      for (i = 0; i < n; i++) tmp[i] *= p[i];
+      var mpc = blur(tmp, re);
+      for (i = 0; i < n; i++) { d = mpc[i] / den[i] - mp[i] * mc[i] / den[i]; follow[i] += d * d / vp[i]; }
+    }
+    var bin = new Float32Array(n), rl = Math.max(1, Math.round(big * 0.0016));
+    for (i = 0; i < n; i++) bin[i] = plain[i] > 127 ? 1 : 0;
+    var deep = fillHoles(bin, p, w, h, big, blur);
+    var line = blur(blur(bin, rl), rl);   // twice, so the outline comes out smooth
+    function ease(v, from, to) { v = (v - from) / (to - from); v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); }
+    for (i = 0, j = 0; i < n; i++, j += 4) {
+      var t = deep[i] ? 0 : ease(fine[i], lo, hi);
+      if (t === 1) continue;
+      var c = (line[i] - 0.5) * 2 + 0.5; c = c < 0 ? 0 : c > 1 ? 1 : c;
+      if (!deep[i]) {
+        var ramp = (plain[i] / 255 - 0.5) * 2.6 + 0.5, s = ease(Math.sqrt(follow[i]), T.cLo, T.cHi);
+        ramp = ramp < 0 ? 0 : ramp > 1 ? 1 : ramp;
+        c = c * (1 - s) + ramp * s;
+      }
+      a = alpha[i] / 255 * t + c * (1 - t);
+      alpha[i] = a * 255 + 0.5;
+      // Solid pixels show the photo's own color, not the cleaned-up one meant for see-through pixels.
+      var most = a >= 0.985 ? 0 : a > 0.9 ? (0.985 - a) / 0.085 : 1;
+      fg[j + 3] = fg[j + 3] * t + Math.min(fg[j + 3], most * 255) * (1 - t);
+    }
+  }
+  /* A gap inside the subject is real when there is background in it or close by: the space inside a bent arm, or
+     between two curls. One deep inside the subject where the model was only in two minds is part of the subject.
+     Fills bin in place and returns the pixels too deep inside to be see-through. */
+  function fillHoles(bin, p, w, h, big, blur) {
+    var n = w * h, i, gap = new Uint8Array(n), out = new Uint8Array(n), bg = new Float32Array(n);
+    for (i = 0; i < n; i++) { gap[i] = bin[i] ? 0 : 1; bg[i] = p[i] < 0.06 ? 1 : 0; }
+    var c = components(gap, w, h), keep = new Uint8Array(c.areas.length);
+    bg = blur(bg, Math.max(8, Math.round(big * 0.03)));
+    for (i = 0; i < n; i++) if (bg[i] > 1e-5) keep[c.lab[i]] = 1;
+    for (i = 0; i < n; i++) { if (c.lab[i] && !keep[c.lab[i]]) bin[i] = 1; if (bin[i] && bg[i] <= 1e-5) out[i] = 1; }
+    return out;
   }
   /* Some blurry things next to the subject (a window frame, a lamp pole) get a faint, unsure mask that runs off the
      edge of the photo. Real parts of the subject are either solid or small fringes around the solid part. So find
@@ -379,11 +448,20 @@
     if (!any) return;
     for (i = 0; i < n; i++) if (c.lab[i] && drop[c.lab[i]]) alpha[i] = 0;
   }
+  /* A faint patch that never turns solid and touches nothing solid is left-over background. */
+  function dropFaint(alpha, w, h) {
+    var n = w * h, i, bin = new Uint8Array(n);
+    for (i = 0; i < n; i++) bin[i] = alpha[i] > 4 ? 1 : 0;
+    var c = components(bin, w, h), most = new Uint8Array(c.areas.length);
+    for (i = 0; i < n; i++) if (alpha[i] > most[c.lab[i]]) most[c.lab[i]] = alpha[i];
+    for (i = 0; i < n; i++) if (alpha[i] && most[c.lab[i]] < 128) alpha[i] = 0;
+  }
   /* Final cleanup on the finished matte. */
   function tidy(rgba, p, r, w, h) {
     var blur = Blur(w, h), big = Math.max(w, h);
     backdropGuard(rgba, p, r.alpha, w, h, blur, big);
     dropSpecks(r.alpha, w, h, blur, big);
+    dropFaint(r.alpha, w, h);
     // Faint dust far from any solid part of the subject goes too, so it cannot stretch the crop or show as flecks.
     var n = w * h, solid = new Float32Array(n), i;
     for (i = 0; i < n; i++) solid[i] = r.alpha[i] > 128 ? 1 : 0;

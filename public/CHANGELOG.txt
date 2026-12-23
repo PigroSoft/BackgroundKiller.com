@@ -2,6 +2,12 @@
 
 The version number and date live in `public/version.js`. To release, change them there and add an entry here. Keep `public/CHANGELOG.txt` the same as this file.
 
+## 1.0.27, 23 December 2026
+
+- Fixed the see-through ghost beside faces and shoulders where the background is as bright as the subject. An edge now stays soft only where the photo shows hair, fur or real blur along it. Everywhere else it becomes a clean line.
+- Holes deep inside the subject, where the model was only half sure, are now filled in.
+- Faint leftover patches that touch nothing solid are removed.
+
 ## 1.0.26, 9 December 2026
 
 - Fixed a soft, wispy fringe on edges where the subject and background are nearly the same color, like a cream top on a white sheet. The step that recovers fine hair and fur now only takes over where it can actually tell subject from background. Elsewhere the plain, clean edge is kept. Hair and fur come out as before, and the faint shadow fuzz around graphics on white is mostly gone too.
