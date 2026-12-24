@@ -71,7 +71,6 @@ body::after {
   min-height: 690px; padding: 24px max(5%, calc((100vw - 1280px) / 2)) 0;
 }
 .hero-copy { grid-column: 1; grid-row: 1; position: relative; z-index: 2; display: flex; align-self: center; flex-direction: column; align-items: flex-start; min-width: 0; padding-bottom: 40px; }
-.eyebrow { margin: 0 0 14px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #d4d6d3; }
 .hero h1 {
   margin: 0; font: 400 clamp(40px, 6.1vw, 92px)/.98 var(--display); font-style: italic; text-transform: uppercase;
   letter-spacing: .01em; text-shadow: 2px 3px 0 #000;
@@ -275,13 +274,12 @@ input[type="range"]:disabled { opacity: .45; }
 
 /* pro tip, footer, article pages */
 .protip { margin: 22px 0 0; font-size: 14px; color: #c3cac9; line-height: 1.5; }
-.protip b { color: var(--text, #f3f1ec); }
 .protip kbd { font: 600 12px/1 var(--body, inherit); padding: 3px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--panel); color: #f3f1ec; white-space: nowrap; }
 body.working .protip { display: none; }
 .site-footer { align-items: flex-start; }
 .site-footer .footer-brand .tagline { margin-top: 6px; }
 .footer-col { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
-.footer-col h2 { font: 600 12px/1 var(--body, inherit); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+.footer-col h2 { font: 600 14px/1.2 var(--body, inherit); color: var(--muted); margin: 0 0 4px; }
 .footer-col a { color: #d0d2cf; text-decoration: none; }
 .footer-col a:hover { color: #fff; text-decoration: underline; }
 .site-footer .copy { width: 100%; font-size: 13px; }
@@ -295,7 +293,7 @@ body.working .protip { display: none; }
 .page h3 { font-size: 16px; margin: 20px 0 6px; }
 @media (hover: none) { .protip { display: none; } }
 @media (max-width: 760px) {
-  .hero-copy .eyebrow, .hero-copy .lede, .protip { text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 8px #000, 0 0 16px #000, 0 0 26px #000; color: #f4f3ee; }
+  .hero-copy .lede, .protip { text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 8px #000, 0 0 16px #000, 0 0 26px #000; color: #f4f3ee; }
   .hero-copy .lede { font-weight: 500; }
   .footer-col { gap: 6px; }
   .footer-col a { padding: 4px 0; }
@@ -377,8 +375,8 @@ body.batch-view.working .workspace { display: none; }
 /* Narrow screens: headline, then the upload card with Claw floating behind it, then the intro text. */
 @media (max-width: 1000px) {
   .hero-copy { display: contents; }
-  .hero .eyebrow, .hero h1, .hero .scratches { width: 100%; max-width: 520px; align-self: center; }
-  .hero .eyebrow { order: 1; } .hero h1 { order: 2; } .hero .scratches { order: 3; }
+  .hero h1, .hero .scratches { width: 100%; max-width: 520px; align-self: center; }
+  .hero h1 { order: 2; } .hero .scratches { order: 3; }
   .hero-cat { order: 4; z-index: 1; width: 74%; max-width: 310px; margin: 4px auto -34px; -webkit-mask-image: none; mask-image: none; animation: claw-float 5s ease-in-out infinite; }
   .upload-column { order: 5; z-index: 2; width: 100%; }
   .hero .lede { order: 6; max-width: 440px; margin: 26px auto 0; text-align: center; }
@@ -393,7 +391,7 @@ body.batch-view.working .workspace { display: none; }
 /* Editor: edit mode, the save lockup, and a shorter rail. */
 .mat { min-height: 0; grid-template-rows: auto auto 1fr auto; transition: border-color .2s, box-shadow .2s; }
 .stage { min-height: 280px; padding: 24px 20px 20px; }
-.mode { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; background: #ffffff1c; color: var(--muted); }
+.mode { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: #ffffff1c; color: var(--muted); }
 .mode svg { flex: none; }
 .mat[data-mode="edit"] { border-color: var(--red); box-shadow: 0 0 0 1px var(--red), 0 20px 60px -24px rgba(233, 68, 53, .55); }
 .mat[data-mode="edit"] .mode, .mat[data-mode="erase"] .mode { background: var(--red); color: #0d0d0d; }

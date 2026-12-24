@@ -7,6 +7,7 @@ The version number and date live in `public/version.js`. To release, change them
 - Cutouts are faster. On computers with a usable graphics chip the model now runs there (WebGPU). This adds a one-time download of up to 29 MB the first time.
 - Without one, the model uses several processor cores in browsers that allow it.
 - The edge cleanup is about 1.4 times faster, with the same results.
+- Plainer pages: no small label above the headline, simpler wording and quieter headings.
 
 ## 1.0.27, 23 December 2026
 

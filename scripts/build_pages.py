@@ -7,6 +7,7 @@ import json, re, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "public"
 SITE = "https://backgroundkiller.com"
 UPDATED = "17 November 2026"
+PRIVACY_UPDATED = "25 December 2026"
 
 # ---------------------------------------------------------------- shared pieces
 GUIDES = [
@@ -151,12 +152,12 @@ page("/remove-bg-alternative",
 <p>You add a photo, the subject is cut out, and you download a PNG with a transparent background. You can also put the subject on white, black or any color before you download.</p>
 <h2>What is different</h2>
 <ul>
-<li><strong>Full size is free.</strong> Free downloads on remove.bg stopped at 0.25 megapixels, and anything larger cost a credit. Background Killer downloads your cutout at the same pixel size as your original photo.</li>
-<li><strong>No account and no credits.</strong> There is nothing to sign up for and nothing to run out of.</li>
-<li><strong>Your photo stays on your device.</strong> The cutout model runs in your browser, so the image is never uploaded.</li>
-<li><strong>Batches.</strong> Drop in 20 photos at once, jump between them with the previews at the bottom, then download them all as one zip.</li>
-<li><strong>Another try when it misses.</strong> If a cutout is off, you can rerun it a different way, for example zoomed in on the subject.</li>
-<li><strong>A brush for edges.</strong> Erase leftovers, or restore parts the model cut by mistake.</li>
+<li>Full size is free here. Free downloads on remove.bg stopped at 0.25 megapixels, and anything larger cost a credit. Background Killer downloads your cutout at the same pixel size as your original photo.</li>
+<li>No account and no credits. There is nothing to sign up for and nothing to run out of.</li>
+<li>Your photo stays on your device. The cutout model runs in your browser, so the image is never uploaded.</li>
+<li>You can drop in 20 photos at once, jump between them with the previews at the bottom, then download them all as one zip.</li>
+<li>If a cutout is off, you can rerun it a different way, for example zoomed in on the subject.</li>
+<li>With the brush you can erase leftovers, or restore parts the model cut by mistake.</li>
 </ul>
 <h2>Good to know</h2>
 <ul>
@@ -184,10 +185,10 @@ page("/remove-background-from-image",
 """ + CTA + """
 <h2>Four steps</h2>
 <ol>
-<li><strong>Add your photo.</strong> Click Upload image, drag a file onto the page, or paste one with Ctrl+V or &#8984;V. JPG, PNG and WebP work, and HEIC works in browsers that can open it, such as Safari.</li>
-<li><strong>Wait for the cutout.</strong> The first visit downloads the cutout model once, about 47 MB, and then keeps it for next time. After that, each photo takes some seconds, depending on your computer.</li>
-<li><strong>Fix the edges if needed.</strong> In Sharpen the claws, choose Erase to brush away leftover background, or Restore to bring back parts of the subject that were cut by mistake. Change the brush size to suit the detail, and use Undo if you slip.</li>
-<li><strong>Choose a background and download.</strong> Keep it transparent, or open Clean getaway and choose white, black, red or any color. Press Download full size, or Copy image to paste it straight into another app.</li>
+<li>Add your photo. Click Upload image, drag a file onto the page, or paste one with Ctrl+V or &#8984;V. JPG, PNG and WebP work, and HEIC works in browsers that can open it, such as Safari.</li>
+<li>Wait for the cutout. The first visit downloads the cutout model once, about 47 MB, and then keeps it for next time. After that, each photo takes some seconds, depending on your computer.</li>
+<li>Fix the edges if needed. In Sharpen the claws, choose Erase to brush away leftover background, or Restore to bring back parts of the subject that were cut by mistake. Change the brush size to suit the detail, and use Undo if you slip.</li>
+<li>Choose a background and download. Keep it transparent, or open Clean getaway and choose white, black, red or any color. Press Download full size, or Copy image to paste it straight into another app.</li>
 </ol>
 <h2>Tips for a cleaner cutout</h2>
 <ul>
@@ -200,10 +201,10 @@ page("/remove-background-from-image",
 <p>PNG works almost everywhere and keeps transparency. WebP also keeps transparency and makes smaller files, which is useful for websites. A JPG cannot be transparent, so choose a solid background color if you need one.</p>
 <h2>Common problems</h2>
 <ul>
-<li><strong>Part of the subject is missing.</strong> Switch to Restore and brush over it.</li>
-<li><strong>A bit of background is left.</strong> Switch to Erase and brush over it.</li>
-<li><strong>It is slow.</strong> Large photos take longer, because your own device does the work. Close other heavy tabs and try again.</li>
-<li><strong>The file is big.</strong> The download matches your original size on purpose. Choose WebP for a smaller file.</li>
+<li>Part of the subject is missing. Switch to Restore and brush over it.</li>
+<li>A bit of background is left. Switch to Erase and brush over it.</li>
+<li>It is slow. Large photos take longer, because your own device does the work. Close other heavy tabs and try again.</li>
+<li>The file is big. The download matches your original size on purpose. Choose WebP for a smaller file.</li>
 </ul>
 """ + related("/remove-background-from-image") + "\n" + CTA,
      crumb="Remove the background from an image")
@@ -338,7 +339,7 @@ page("/privacy",
 <h2>Your photos</h2>
 <p>When you add an image, your browser reads it and the cutout model runs on your device. The image, the cutout and your edits stay in your browser's memory and are gone when you close or reload the page, unless you download them. We never receive them.</p>
 <h2>What the page downloads</h2>
-<p>The first time you visit, the page downloads the cutout model (about 47 MB) from this site and saves it in your browser's cache. After that it loads from the cache and the page needs no download for it. Besides the model, the page loads its own text, fonts, images and scripts from this site. Every one of these is a plain request for a file. No request carries your photo or anything made from it.</p>
+<p>The first time you visit, the page downloads the cutout model (about 47 MB) from this site and saves it in your browser's cache. After that it loads from the cache and the page needs no download for it. If your graphics chip can run the model, it also downloads up to 29 MB of software for that and keeps it the same way. Besides these, the page loads its own text, fonts, images and scripts from this site. Every one of these is a plain request for a file. No request carries your photo or anything made from it.</p>
 <h2>Data stored on your device</h2>
 <p>The model is kept in your browser's cache so it only has to download once. A small background script (a service worker) also keeps copies of this site's own pages, scripts, fonts and images there, so the page opens without a connection. This is needed to provide the function you asked for, and it contains no personal information. If you switch on "Notify me when done", the page also saves that choice in your browser's local storage. You can remove all of it at any time by clearing the site's data in your browser settings. We do not set cookies.</p>
 <h2>Visit counter</h2>
@@ -356,7 +357,7 @@ page("/privacy",
 
 <h2 id="de" lang="de">Datenschutzerkl&auml;rung</h2>
 <div lang="de">
-<p>Stand: 17. November 2026.</p>
+<p>Stand: 25. Dezember 2026.</p>
 <h3>Verantwortlicher</h3>
 <p>Jeffrey Humble (Pigrosoft), Peschkestr. 5, 12161 Berlin, Deutschland. E-Mail: <a href="mailto:support@pigrosoft.com">support@pigrosoft.com</a>. Siehe auch das <a href="/imprint#de">Impressum</a>.</p>
 <h3>Kurzfassung</h3>
@@ -364,7 +365,7 @@ page("/privacy",
 <h3>Ihre Fotos</h3>
 <p>Wenn Sie ein Bild hinzuf&uuml;gen, liest Ihr Browser es ein, und das Modell zum Freistellen l&auml;uft auf Ihrem Ger&auml;t. Bild, Freisteller und Ihre Bearbeitungen bleiben im Arbeitsspeicher Ihres Browsers und sind weg, sobald Sie die Seite schlie&szlig;en oder neu laden, sofern Sie sie nicht herunterladen. Wir erhalten sie nie.</p>
 <h3>Was die Seite herunterl&auml;dt</h3>
-<p>Beim ersten Besuch l&auml;dt die Seite das Modell (etwa 47 MB) von dieser Website herunter und speichert es im Cache Ihres Browsers. Danach wird es aus dem Cache geladen. Au&szlig;erdem l&auml;dt die Seite ihre eigenen Texte, Schriften, Bilder und Skripte von dieser Website. Jede dieser Anfragen ist eine einfache Anfrage nach einer Datei. Keine Anfrage enth&auml;lt Ihr Foto oder etwas, das daraus erzeugt wurde.</p>
+<p>Beim ersten Besuch l&auml;dt die Seite das Modell (etwa 47 MB) von dieser Website herunter und speichert es im Cache Ihres Browsers. Kann Ihr Grafikchip das Modell ausf&uuml;hren, l&auml;dt die Seite daf&uuml;r au&szlig;erdem bis zu 29 MB Software und speichert sie ebenso. Danach wird es aus dem Cache geladen. Au&szlig;erdem l&auml;dt die Seite ihre eigenen Texte, Schriften, Bilder und Skripte von dieser Website. Jede dieser Anfragen ist eine einfache Anfrage nach einer Datei. Keine Anfrage enth&auml;lt Ihr Foto oder etwas, das daraus erzeugt wurde.</p>
 <h3>Auf Ihrem Ger&auml;t gespeicherte Daten</h3>
 <p>Das Modell liegt im Cache Ihres Browsers, damit es nur einmal geladen werden muss. Ein kleines Hintergrundskript (ein Service Worker) legt dort au&szlig;erdem Kopien der eigenen Seiten, Skripte, Schriften und Bilder dieser Website ab, damit sich die Seite ohne Verbindung &ouml;ffnet. Das ist f&uuml;r die von Ihnen gew&uuml;nschte Funktion erforderlich und enth&auml;lt keine personenbezogenen Daten. Wenn Sie &bdquo;Benachrichtigen, wenn fertig&ldquo; einschalten, speichert die Seite diese Wahl zus&auml;tzlich im lokalen Speicher Ihres Browsers. Sie k&ouml;nnen alles jederzeit entfernen, indem Sie die Websitedaten in den Browsereinstellungen l&ouml;schen. Wir setzen keine Cookies.</p>
 <h3>Besucherz&auml;hler</h3>
@@ -380,7 +381,7 @@ page("/privacy",
 <h3>Ihre Rechte</h3>
 <p>Sie haben nach der DSGVO das Recht auf Auskunft, Berichtigung, L&ouml;schung, Einschr&auml;nkung der Verarbeitung, Daten&uuml;bertragbarkeit und Widerspruch. Sie k&ouml;nnen sich au&szlig;erdem bei einer Aufsichtsbeh&ouml;rde beschweren, zum Beispiel bei der Berliner Beauftragten f&uuml;r Datenschutz und Informationsfreiheit, Alt-Moabit 59-61, 10555 Berlin.</p>
 </div>
-""" % {"u": UPDATED}, robots="index,follow")
+""" % {"u": PRIVACY_UPDATED}, robots="index,follow")
 
 page("/terms",
      "Terms of Use | Background Killer",
