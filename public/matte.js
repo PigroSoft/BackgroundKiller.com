@@ -35,9 +35,27 @@
     }
     return out;
   }
+  /* The blur is the slowest part of the cleanup, so it runs as WebAssembly (src/box.c) when box.wasm has loaded.
+     box() above does the same sums and takes over when it has not. */
+  var wasm = null;
+  function useWasm(bytes) {
+    return WebAssembly.instantiate(bytes).then(function (r) { wasm = r.instance.exports; });
+  }
+  function wasmBox(src, w, h, r, out) {
+    var n = w * h, base = (wasm.__heap_base.value + 15) & ~15, col = base, a = col + w * 8, t = a + n * 4, o = t + n * 4, end = o + n * 4;
+    if (end > wasm.memory.buffer.byteLength) wasm.memory.grow(Math.ceil((end - wasm.memory.buffer.byteLength) / 65536));
+    new Float32Array(wasm.memory.buffer, a, n).set(src);
+    wasm.box(a, t, o, col, w, h, r);
+    out.set(new Float32Array(wasm.memory.buffer, o, n));
+    return out;
+  }
   function Blur(w, h) {
-    var tmp = new Float32Array(w * h);
-    return function (src, r) { return box(src, w, h, r, new Float32Array(w * h), tmp); };
+    var tmp = null;
+    return function (src, r) {
+      var out = new Float32Array(w * h);
+      if (wasm) return wasmBox(src, w, h, r, out);
+      return box(src, w, h, r, out, tmp || (tmp = new Float32Array(w * h)));
+    };
   }
   function guided(I, p, w, h, r, eps, blur) {
     var n = w * h, Ip = new Float32Array(n), II = new Float32Array(n), i;
@@ -63,6 +81,7 @@
     var big = (opts && opts.big) || Math.max(w, h), r1 = Math.max(3, Math.round(big * 0.0045)), r2 = Math.max(2, Math.round(big * 0.0016));
     var q = guided(gray, p, w, h, r1, 0.0012, blur);
     q = guided(gray, q, w, h, r2, 0.0002, blur);
+    opts.q = q;   // refineNew starts from the same guess
     // Anything the model was sure about stays sure: refinement only works on the uncertain band.
     var alpha = new Uint8ClampedArray(n);
     for (i = 0; i < n; i++) {
@@ -123,8 +142,8 @@
     }
     // 1. First guess: the model mask snapped to the photo's edges.
     var r1 = Math.max(3, Math.round(big * 0.0045)), r2 = Math.max(2, Math.round(big * 0.0016));
-    var q = guided(gray, p, w, h, r1, 0.0012, blur);
-    q = guided(gray, q, w, h, r2, 0.0002, blur);
+    var q = opts && opts.q;
+    if (!q) { q = guided(gray, p, w, h, r1, 0.0012, blur); q = guided(gray, q, w, h, r2, 0.0002, blur); }
     // Regions: certain foreground (deep inside), certain background (far outside), uncertain band between.
     var hiM = new Float32Array(n), midM = new Float32Array(n);
     for (i = 0; i < n; i++) { hiM[i] = p[i] > T.hiT ? 1 : 0; midM[i] = p[i] > 0.3 ? 1 : 0; }
@@ -225,8 +244,9 @@
      where it is busy (unmixing cannot tell subject from clutter there). */
   function refineFull(rgba, p, w, h, opts) {
     var T = {}; for (var kk in TUNE) T[kk] = (g.BK_TUNE && g.BK_TUNE[kk] !== undefined) ? g.BK_TUNE[kk] : TUNE[kk];
-    var base = refineBase(rgba, p, w, h, opts);
-    var nu = refineNew(rgba, p, w, h, opts);
+    var shared = { big: opts && opts.big };
+    var base = refineBase(rgba, p, w, h, shared);
+    var nu = refineNew(rgba, p, w, h, shared);
     if (!nu.uvar) return base;
     var n = w * h, big = (opts && opts.big) || Math.max(w, h), i, j, blur = Blur(w, h);
     var u = new Float32Array(n), lo = T.vlo, hi = T.vhi;
@@ -492,5 +512,5 @@
     }
     return tidy(rgba, p, { w: w, h: h, alpha: alpha, fg: fg }, w, h);
   }
-  g.BKMatte = { refine: refine };
+  g.BKMatte = { refine: refine, useWasm: useWasm };
 })(self);

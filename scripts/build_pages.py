@@ -94,7 +94,7 @@ FAQ = [
     ("Is this a remove.bg alternative?",
      'Yes. remove.bg closed its standalone website on 1 December 2026. Background Killer does the same basic job, and the free download is full size. <a href="/remove-bg-alternative">Here is how they compare</a>.'),
     ("Do you upload my photo?",
-     'No. The cutout model runs in your browser, on your own computer, and the page never sends your photo anywhere. The model is about 47 MB, so it downloads the first time you visit and is saved for next time. You can check this yourself: <a href="/privacy#check">here is how</a>.'),
+     'No. The cutout model runs in your browser, on your own computer, and the page never sends your photo anywhere. The model is about 47 MB, so it downloads the first time you visit and is saved for next time, along with up to 29 MB more if your graphics chip can run it. You can check this yourself: <a href="/privacy#check">here is how</a>.'),
     ("How big can the download be?",
      "It matches your original photo, pixel for pixel. Nothing is scaled down."),
     ("How do I remove the background from a photo?",

@@ -2,6 +2,7 @@
   var SIZE = 1024;
   var BASE = new URL('.', location.href).href;
   var MODEL_PARTS = ['model/isnet_w8.part0.wasm', 'model/isnet_w8.part1.wasm', 'model/isnet_w8.part2.wasm', 'model/isnet_w8.part3.wasm'];
+  var GPU_PARTS = ['ort/gpu/runtime.part0.wasm', 'ort/gpu/runtime.part1.wasm'];
   var MODEL_BYTES = 46731734;
   var ORT_URL = 'ort/ort.wasm.min.js';
   var $ = function (id) { return document.getElementById(id); };
@@ -69,14 +70,51 @@
   function loadScript(src) {
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('Could not load ' + src)); }; document.head.appendChild(s); });
   }
+  /* A real graphics chip runs the model many times faster than the processor. Software stand-ins are far slower, so skip them. */
+  var GPU_OFF = 'bk-gpu-off';
+  async function hasGpu() {
+    try {
+      if (!navigator.gpu || localStorage.getItem(GPU_OFF) === self.BK_VERSION) return false;
+    } catch (e) { if (!navigator.gpu) return false; }
+    try {
+      var a = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }); if (!a) return false;
+      var info = a.info || {};
+      return !(a.isFallbackAdapter || info.isFallbackAdapter || /swiftshader|llvmpipe|basic render/i.test([info.vendor, info.architecture, info.device, info.description].join(' ')));
+    } catch (e) { return false; }
+  }
+  function gpuFailed(err) {
+    console.warn('Graphics chip not used:', err);
+    try { localStorage.setItem(GPU_OFF, self.BK_VERSION); } catch (e) {}
+  }
+  async function gpuEngine(model) {
+    if (!(await hasGpu())) return null;
+    try {
+      var cache = null, parts = [], n = 0;
+      engineProgress('Warming up', 'Setting up your graphics chip', null, 'Starting engine');
+      try { cache = await caches.open('background-killer-model-v2'); } catch (e) {}
+      for (var i = 0; i < GPU_PARTS.length; i++) {
+        var res = cache ? await cache.match(GPU_PARTS[i]).catch(function () {}) : null;
+        if (!res) {
+          res = await fetch(GPU_PARTS[i]); if (!res.ok) throw new Error('Could not download the graphics runtime (' + res.status + ')');
+          if (cache) { try { await cache.put(GPU_PARTS[i], res.clone()); } catch (e) {} }
+        }
+        parts.push(new Uint8Array(await res.arrayBuffer())); n += parts[i].length;
+      }
+      var all = new Uint8Array(n); parts.reduce(function (off, p) { all.set(p, off); return off + p.length; }, 0);
+      return await workerEngine(model.slice(0), all.buffer);
+    } catch (err) { gpuFailed(err); return null; }
+  }
+  /* The edge cleanup's blur in WebAssembly. matte.js has a slower version of its own if this does not load. */
+  var fastBlur = fetch('box.wasm').then(function (r) { return r.arrayBuffer(); }).then(function (b) { return BKMatte.useWasm(b); }).catch(function (e) { console.warn('box.wasm not used:', e); });
   function startEngine() {
     if (enginePromise) return enginePromise;
     enginePromise = (async function () {
       engineProgress('Downloading the cutout model', 'one time only', 0);
       var model = await fetchModel();
       engineProgress('Warming up', 'Setting up the cutting engine on your device', null, 'Starting engine');
-      var eng, usedWorker = true;
-      try { eng = await workerEngine(model.slice(0)); }
+      await fastBlur;
+      var eng = await gpuEngine(model), usedWorker = true, gpu = !!eng;
+      try { if (!eng) eng = await workerEngine(model.slice(0)); }
       catch (err) {
         usedWorker = false;
         console.warn('Worker engine failed, using main thread:', err);
@@ -85,7 +123,7 @@
         await self.CleanCutEngine.init(model, BASE);
         eng = { run: function (rgba) { return self.CleanCutEngine.run(rgba); } };
       }
-      engineReady = true; modelBytes = model; pool.push({ eng: eng, busy: false, main: !usedWorker });
+      engineReady = true; modelBytes = model; pool.push({ eng: eng, busy: false, main: !usedWorker, gpu: gpu });
       $('engineChip').classList.remove('indet'); $('engineBar').style.width = '100%'; $('engineText').textContent = 'Engine ready';
       clearTimeout(chipTimer); chipTimer = setTimeout(function () { $('engineChip').hidden = true; }, 2600);
       return eng;
@@ -93,16 +131,18 @@
     enginePromise.catch(function () { enginePromise = null; $('engineChip').hidden = false; $('engineChip').classList.remove('indet'); $('engineText').textContent = 'Engine failed. Reload to retry.'; });
     return enginePromise;
   }
-  function workerEngine(model) {
+  function workerEngine(model, gpuRuntime) {
     return new Promise(function (resolve, reject) {
       var w;
       try { w = new Worker('worker.js'); } catch (e) { reject(e); return; }
       var pending = {}, ready = false, seq = 0;
       var timer = setTimeout(function () { if (!ready) { w.terminate(); reject(new Error('Worker did not start')); } }, 60000);
       w.onerror = function (e) { if (!ready) { clearTimeout(timer); reject(new Error(e.message || 'Worker error')); } };
+      /* A crash after start-up must not leave a photo waiting forever. */
+      w.addEventListener('error', function (e) { Object.keys(pending).forEach(function (id) { pending[id].rej(new Error(e.message || 'Worker error')); delete pending[id]; }); });
       w.onmessage = function (e) {
         var d = e.data;
-        if (d.type === 'ready') { ready = true; clearTimeout(timer); resolve({ run: run }); }
+        if (d.type === 'ready') { ready = true; clearTimeout(timer); resolve({ run: run, stop: function () { w.terminate(); } }); }
         else if (d.type === 'mask') { pending[d.id].res(d.mask); delete pending[d.id]; }
         else if (d.type === 'error') {
           if (!ready) { clearTimeout(timer); w.terminate(); reject(new Error(d.message)); }
@@ -112,7 +152,7 @@
       function run(rgba) {
         return new Promise(function (res, rej) { var id = ++seq; pending[id] = { res: res, rej: rej }; w.postMessage({ type: 'run', id: id, rgba: rgba }, [rgba.buffer]); });
       }
-      w.postMessage({ type: 'init', model: model, base: BASE }, [model.buffer]);
+      w.postMessage({ type: 'init', model: model, base: BASE, gpu: gpuRuntime || null }, gpuRuntime ? [model.buffer, gpuRuntime] : [model.buffer]);
     });
   }
   function preload() { startEngine().catch(function () {}); }
@@ -175,7 +215,8 @@
   function jobsWaiting() { return items.filter(function (x) { return x.status === 'queued' || (x.status === 'done' && (x.rerun || (x.tries && x.tries.length)) && !x.running); }).length; }
   function waitingNote() { return { text: 'Next in line', sub: 'Other photos are being cut out first. This one starts as soon as it can.' }; }
   function wantWorkers() {
-    if (!workersOk || (pool[0] && pool[0].main)) return 1;
+    /* One engine is enough when it runs on the graphics chip, or already uses several cores itself. */
+    if (!workersOk || self.crossOriginIsolated || (pool[0] && (pool[0].main || pool[0].gpu))) return 1;
     return Math.max(1, Math.min(3, Math.floor(((navigator.hardwareConcurrency || 4)) / 2)));
   }
   async function growPool() {
@@ -216,7 +257,15 @@
     if (current === it) render();
     try {
       await loadImg(it);
-      var mask = await cutWith(slot.eng, it, method);
+      var mask;
+      try { mask = await cutWith(slot.eng, it, method); }
+      catch (err) {
+        if (!slot.gpu) throw err;
+        /* The graphics chip gave up partway. Carry on with the processor. */
+        gpuFailed(err); if (slot.eng.stop) slot.eng.stop();
+        slot.eng = await workerEngine(modelBytes.slice(0)); slot.gpu = false;
+        mask = await cutWith(slot.eng, it, method);
+      }
       it.masks[method] = mask;
       await new Promise(function (r) { setTimeout(r, 0); });
       it.mattes[method] = buildMatte(it, mask);

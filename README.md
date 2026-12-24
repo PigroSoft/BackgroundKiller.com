@@ -21,7 +21,9 @@ A free background remover that runs entirely in your browser. There is no server
 ## How it works
 - `public/` is the whole site. Plain HTML, CSS and JavaScript, no build step.
 - The cutout model (ISNet general-use, Apache-2.0, 47 MB, with 8-bit per-channel weights and full-precision maths) lives in `public/model/` as four chunks named `.wasm` so any static host serves them. The browser reassembles them and caches the result with the Cache API.
-- ONNX Runtime Web 1.20.1 (`public/ort/`) runs the model in a Web Worker (`worker.js`, `engine.js`).
+- ONNX Runtime Web runs the model in a Web Worker (`worker.js`, `engine.js`): 1.31.1 on the graphics chip through WebGPU (`public/ort/gpu/`), otherwise 1.20.1 on the processor (`public/ort/`). The WebGPU runtime is cut in two so each file stays under Cloudflare's 25 MB limit.
+- The edge cleanup's blur is `src/box.c`, built to `public/box.wasm`.
+- `public/_headers` turns on cross-origin isolation so the processor path can use several cores. Keep those two headers if you host it elsewhere.
 - `public/matte.js` does the edge refinement and runs on the main thread after the model returns its mask.
 - `public/sw.js` keeps the site's own files so the page opens offline. It goes to the network first, so a new version shows up on the next visit, and it leaves the model alone: the page keeps that in its own cache.
 - Fonts (Anton, Inter), JSZip and the runtime are all self-hosted, so the page makes no third-party requests. Its only other request goes to our own visit counter at stats.pigrosoft.com (cookieless, nothing stored about the visitor, nothing from your photos).
