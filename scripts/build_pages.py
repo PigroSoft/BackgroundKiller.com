@@ -92,7 +92,7 @@ FAQ = [
     ("Is Background Killer really free?",
      "Yes. There are no credits, accounts or watermarks, and you can cut out as many photos as you like."),
     ("Is this a remove.bg alternative?",
-     'Yes. remove.bg has announced that its standalone website will close on 1 December 2026. Background Killer does the same basic job, and the free download is full size. <a href="/remove-bg-alternative">Here is how they compare</a>.'),
+     'Yes. remove.bg closed its standalone website on 1 December 2026. Background Killer does the same basic job, and the free download is full size. <a href="/remove-bg-alternative">Here is how they compare</a>.'),
     ("Do you upload my photo?",
      'No. The cutout model runs in your browser, on your own computer, and the page never sends your photo anywhere. The model is about 47 MB, so it downloads the first time you visit and is saved for next time. You can check this yourself: <a href="/privacy#check">here is how</a>.'),
     ("How big can the download be?",
@@ -139,29 +139,31 @@ def home_jsonld():
 
 # ---------------------------------------------------------------- guides
 page("/remove-bg-alternative",
-     "Free remove.bg Alternative, Full Size | Background Killer",
-     "remove.bg is closing its standalone site on 1 December 2026. Background Killer is a free alternative with full-size downloads, no account and no upload.",
+     "remove.bg Closed? Free Alternative, Full Size | Background Killer",
+     "remove.bg closed its website on 1 December 2026. Background Killer is a free alternative that works right now: full-size downloads, no account, no upload.",
      """
-<h1>A free remove.bg alternative</h1>
-<p class="lead">remove.bg has announced that its standalone website and self-serve API will close on 1 December 2026, when background removal moves into Canva. If you used remove.bg to cut out photos, Background Killer does the same job for free, in your browser.</p>
+<h1>remove.bg has closed. Here is a free alternative</h1>
+<p class="lead">The remove.bg website and its self-serve API closed on 1 December 2026, and background removal moved into Canva. If you came looking for the old page where you drop in a photo and get a cutout back, Background Killer does that job for free, in your browser.</p>
 """ + CTA + """
+<h2>What happened to remove.bg</h2>
+<p>Canva, which owns remove.bg, <a href="https://www.canva.com/help/removebg-migrated-to-canva/" rel="noopener">moved background removal into its own editor</a> and sent API users to Leonardo.Ai. Unused credits expired on the day the site closed. Images you exported before then are still yours to use under the same terms.</p>
 <h2>What stays the same</h2>
 <p>You add a photo, the subject is cut out, and you download a PNG with a transparent background. You can also put the subject on white, black or any color before you download.</p>
 <h2>What is different</h2>
 <ul>
-<li><strong>Full size is free.</strong> remove.bg's help page says free use covers images up to 0.25 megapixels, with higher resolution on paid plans. Background Killer downloads your cutout at the same pixel size as your original photo.</li>
+<li><strong>Full size is free.</strong> Free downloads on remove.bg stopped at 0.25 megapixels, and anything larger cost a credit. Background Killer downloads your cutout at the same pixel size as your original photo.</li>
 <li><strong>No account and no credits.</strong> There is nothing to sign up for and nothing to run out of.</li>
 <li><strong>Your photo stays on your device.</strong> The cutout model runs in your browser, so the image is never uploaded.</li>
 <li><strong>Batches.</strong> Drop in 20 photos at once, jump between them with the previews at the bottom, then download them all as one zip.</li>
 <li><strong>Another try when it misses.</strong> If a cutout is off, you can rerun it a different way, for example zoomed in on the subject.</li>
 <li><strong>A brush for edges.</strong> Erase leftovers, or restore parts the model cut by mistake.</li>
 </ul>
-<h2>What to know before you switch</h2>
+<h2>Good to know</h2>
 <ul>
-<li>Background Killer is a website. It is not an API or a plugin, so it does not replace remove.bg's API or its Photoshop plugin.</li>
+<li>Background Killer is a website. If you used the remove.bg API, Canva points you to the Leonardo.Ai API instead.</li>
 <li>Speed depends on your computer, because the work happens on your device. Expect some seconds per photo, and longer on an old phone.</li>
 <li>The first visit downloads a 47 MB model. After that it is saved in your browser.</li>
-<li>Results are good on most photos but not perfect. Very fine hair, glass and see-through objects can need a touch-up with the brush.</li>
+<li>For very fine hair, glass and see-through objects, use the brush to touch up the edges.</li>
 </ul>
 <h2>How to switch in four steps</h2>
 <ol>
@@ -454,7 +456,7 @@ html404 = html404.replace('c.js" defer>', 'c.js" defer data-status="404">')
 paths = ["/"] + [g[0] for g in GUIDES] + [l[0] for l in LEGAL if l[0].startswith("/")]
 sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
 for p in paths:
-    sm += "  <url><loc>%s%s</loc><lastmod>2026-11-17</lastmod></url>\n" % (SITE, p if p != "/" else "/")
+    sm += "  <url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n" % (SITE, p, "2026-12-25" if p in ("/", "/remove-bg-alternative") else "2026-11-17")
 sm += "</urlset>\n"
 (ROOT / "sitemap.xml").write_text(sm, encoding="utf-8")
 (ROOT / "robots.txt").write_text("User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % SITE, encoding="utf-8")
