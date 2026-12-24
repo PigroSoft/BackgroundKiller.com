@@ -4,7 +4,7 @@ onmessage = async function (e) {
   try {
     if (d.type === 'init') {
       importScripts(d.gpu ? 'ort/gpu/ort.webgpu.min.js' : 'ort/ort.wasm.min.js', 'engine.js');
-      await CleanCutEngine.init(d.model, d.base, d.gpu);
+      await CleanCutEngine.init(d.model, d.base, d.gpu, d.oneCore);
       postMessage({ type: 'ready' });
     } else if (d.type === 'run') {
       var mask = await CleanCutEngine.run(d.rgba);

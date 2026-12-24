@@ -114,13 +114,14 @@
       engineProgress('Warming up', 'Setting up the cutting engine on your device', null, 'Starting engine');
       await fastBlur;
       var eng = await gpuEngine(model), usedWorker = true, gpu = !!eng;
-      try { if (!eng) eng = await workerEngine(model.slice(0)); }
+      /* If several cores do not start, one core still will. */
+      try { if (!eng) eng = await workerEngine(model.slice(0)).catch(function () { return workerEngine(model.slice(0), null, true); }); }
       catch (err) {
         usedWorker = false;
         console.warn('Worker engine failed, using main thread:', err);
         await loadScript(ORT_URL);
         await loadScript('engine.js');
-        await self.CleanCutEngine.init(model, BASE);
+        await self.CleanCutEngine.init(model, BASE, null, true);
         eng = { run: function (rgba) { return self.CleanCutEngine.run(rgba); } };
       }
       engineReady = true; modelBytes = model; pool.push({ eng: eng, busy: false, main: !usedWorker, gpu: gpu });
@@ -131,7 +132,7 @@
     enginePromise.catch(function () { enginePromise = null; $('engineChip').hidden = false; $('engineChip').classList.remove('indet'); $('engineText').textContent = 'Engine failed. Reload to retry.'; });
     return enginePromise;
   }
-  function workerEngine(model, gpuRuntime) {
+  function workerEngine(model, gpuRuntime, oneCore) {
     return new Promise(function (resolve, reject) {
       var w;
       try { w = new Worker('worker.js'); } catch (e) { reject(e); return; }
@@ -152,7 +153,7 @@
       function run(rgba) {
         return new Promise(function (res, rej) { var id = ++seq; pending[id] = { res: res, rej: rej }; w.postMessage({ type: 'run', id: id, rgba: rgba }, [rgba.buffer]); });
       }
-      w.postMessage({ type: 'init', model: model, base: BASE, gpu: gpuRuntime || null }, gpuRuntime ? [model.buffer, gpuRuntime] : [model.buffer]);
+      w.postMessage({ type: 'init', model: model, base: BASE, gpu: gpuRuntime || null, oneCore: !!oneCore }, gpuRuntime ? [model.buffer, gpuRuntime] : [model.buffer]);
     });
   }
   function preload() { startEngine().catch(function () {}); }

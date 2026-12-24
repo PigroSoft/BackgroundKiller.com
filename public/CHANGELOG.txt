@@ -2,6 +2,10 @@
 
 The version number and date live in `public/version.js`. To release, change them there and add an entry here. Keep `public/CHANGELOG.txt` the same as this file.
 
+## 1.0.29, 25 December 2026
+
+- Fixed the cutout engine not starting on computers without a usable graphics chip, for people who had visited before.
+
 ## 1.0.28, 25 December 2026
 
 - Cutouts are faster. On computers with a usable graphics chip the model now runs there (WebGPU). This adds a one-time download of up to 29 MB the first time.

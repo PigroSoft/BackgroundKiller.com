@@ -6,7 +6,7 @@
     session: null,
     /* gpuRuntime: the bytes of the WebGPU runtime, when the graphics chip is to do the work. Without it the processor does,
        on several cores where the page is cross-origin isolated (see _headers). */
-    init: async function (modelBytes, base, gpuRuntime) {
+    init: async function (modelBytes, base, gpuRuntime, oneCore) {
       ort.env.wasm.proxy = false;
       if (gpuRuntime) {
         ort.env.wasm.wasmPaths = base + 'ort/gpu/';
@@ -16,8 +16,10 @@
         /* The first run builds the shaders. Do it now, on a blank image, so the first photo does not wait for it. */
         await this.run(new Uint8ClampedArray(SIZE * SIZE * 4));
       } else {
-        ort.env.wasm.wasmPaths = base + 'ort/';
-        ort.env.wasm.numThreads = g.crossOriginIsolated ? Math.min(4, (g.navigator && g.navigator.hardwareConcurrency) || 2) : 1;
+        /* The threads load the .mjs file again as their own script, which needs the isolation headers. /ort/ is cached for a
+           year, so earlier visitors hold a copy without them. The ?v= makes browsers fetch a fresh one. */
+        ort.env.wasm.wasmPaths = { mjs: base + 'ort/ort-wasm-simd-threaded.mjs?v=coi', wasm: base + 'ort/ort-wasm-simd-threaded.wasm' };
+        ort.env.wasm.numThreads = g.crossOriginIsolated && !oneCore ? Math.min(4, (g.navigator && g.navigator.hardwareConcurrency) || 2) : 1;
         this.session = await ort.InferenceSession.create(modelBytes, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
       }
     },
