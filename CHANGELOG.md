@@ -2,6 +2,11 @@
 
 The version number and date live in `public/version.js`. To release, change them there and add an entry here. Keep `public/CHANGELOG.txt` the same as this file.
 
+## 1.0.30, 25 December 2026
+
+- New guides section, with comparisons against Canva, Photoroom, Adobe Express, Pixelcut and Picsart, a list of the 10 best free background removers, and steps for removing a background on iPhone, iPad, Mac, Windows and Android.
+- The older guides have pictures now, and every page links to the guides.
+
 ## 1.0.29, 25 December 2026
 
 - Fixed the cutout engine not starting on computers without a usable graphics chip, for people who had visited before.

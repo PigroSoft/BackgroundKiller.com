@@ -3,6 +3,7 @@
 structured data inside public/index.html. Run from the repo root: python3 scripts/build_pages.py
 The generated HTML is committed, so the site itself still needs no build step."""
 import json, re, pathlib, sys
+import guides as G
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "public"
 SITE = "https://backgroundkiller.com"
@@ -10,12 +11,8 @@ UPDATED = "17 November 2026"
 PRIVACY_UPDATED = "25 December 2026"
 
 # ---------------------------------------------------------------- shared pieces
-GUIDES = [
-    ("/remove-bg-alternative", "Free remove.bg alternative"),
-    ("/remove-background-from-image", "Remove the background from an image"),
-    ("/make-png-transparent", "Make a transparent PNG"),
-    ("/product-photo-background-remover", "Product photo backgrounds"),
-]
+FOOTER_GUIDES = [("/guides", "All guides"), ("/best-free-background-removers", "10 best background removers")] + [(g[0], g[1]) for g in G.HOWTO]
+FOOTER_COMPARE = [(g[0], g[1].replace(" vs Background Killer", "") if g[0] != "/remove-bg-alternative" else "remove.bg") for g in G.COMPARE]
 COUNTER = '  <script src="https://stats.pigrosoft.com/c.js" defer></script>\n'
 LEGAL = [("/about", "About"), ("/imprint", "Imprint"), ("/privacy", "Privacy Policy"), ("/terms", "Terms"), ("/licenses", "Licenses")]
 
@@ -26,12 +23,14 @@ FOOTER = """<footer class="site-footer">
     <a class="star-btn" href="https://github.com/PigroSoft/BackgroundKiller.com" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 .25a.75.75 0 0 1 .67.42l1.88 3.8 4.2.61a.75.75 0 0 1 .42 1.28l-3.04 2.96.72 4.18a.75.75 0 0 1-1.09.79L8 12.55l-3.76 1.98a.75.75 0 0 1-1.09-.79l.72-4.18L1.83 6.36a.75.75 0 0 1 .42-1.28l4.2-.61 1.88-3.8A.75.75 0 0 1 8 .25Z"/></svg><span>Star on GitHub</span></a>
   </div>
   <nav class="footer-col" aria-label="Guides"><h2>Guides</h2>%s</nav>
+  <nav class="footer-col" aria-label="Compare"><h2>Compare with</h2>%s</nav>
   <nav class="footer-col" aria-label="Legal"><h2>Legal</h2>%s</nav>
   <p class="copy">A <a href="https://pigrosoft.com/">Pigrosoft</a> product <span class="sep">&middot;</span> &copy; 2026 <span class="sep">&middot;</span> <a id="bkVersion" href="/CHANGELOG.txt">Version</a> <span class="sep">&middot;</span> <a href="https://pigrosoft.com/bug-report?site=BackgroundKiller" referrerpolicy="unsafe-url" target="_blank" rel="noopener">Report a bug</a></p>
   <script src="/version.js"></script>
   <script src="https://stats.pigrosoft.com/c.js" defer></script>
 </footer>""" % (
-    "".join('<a href="%s">%s</a>' % g for g in GUIDES),
+    "".join('<a href="%s">%s</a>' % g for g in FOOTER_GUIDES),
+    "".join('<a href="%s">%s</a>' % g for g in FOOTER_COMPARE),
     "".join('<a href="%s">%s</a>' % g for g in LEGAL),
 )
 
@@ -39,10 +38,12 @@ HEADER = """<header class="site-header" style="border-bottom:1px solid var(--lin
   <a class="logo" href="/" aria-label="Background Killer home">
     <span class="wordmark">Background<b>Killer</b><small>.com</small></span>
   </a>
+  <nav aria-label="Main"><a href="/guides">Guides</a></nav>
 </header>"""
 
-def head(title, desc, path, extra=""):
+def head(title, desc, path, extra="", og=None, kind="website"):
     url = SITE + path
+    og = og or SITE + "/og.jpg"
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -55,12 +56,14 @@ def head(title, desc, path, extra=""):
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta property="og:type" content="website">
+<meta property="og:type" content="{kind}">
 <meta property="og:site_name" content="Background Killer">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{url}">
-<meta property="og:image" content="{SITE}/og.jpg">
+<meta property="og:image" content="{og}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
@@ -68,25 +71,57 @@ def head(title, desc, path, extra=""):
 <body>
 """
 
-def breadcrumb(name, path):
-    return '<script type="application/ld+json">%s</script>\n' % json.dumps({
-        "@context": "https://schema.org", "@type": "BreadcrumbList",
-        "itemListElement": [
-            {"@type": "ListItem", "position": 1, "name": "Background Killer", "item": SITE + "/"},
-            {"@type": "ListItem", "position": 2, "name": name, "item": SITE + path}]})
+def ld(obj):
+    return '<script type="application/ld+json">%s</script>\n' % json.dumps(obj)
 
-def page(path, title, desc, body, crumb=None, robots=None):
-    extra = breadcrumb(crumb, path) if crumb else ""
+def breadcrumb(name, path):
+    trail = [("Background Killer", "/")]
+    if path in G.BY_PATH:
+        trail.append(("Guides", "/guides"))
+    trail.append((name, path))
+    return ld({"@context": "https://schema.org", "@type": "BreadcrumbList",
+               "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "item": SITE + p} for i, (n, p) in enumerate(trail)]})
+
+def nice_date(iso):
+    import datetime
+    d = datetime.date.fromisoformat(iso)
+    return "%d %s" % (d.day, d.strftime("%B %Y"))
+
+def guide_jsonld(path, title, desc):
+    g = G.BY_PATH[path]
+    return ld({"@context": "https://schema.org", "@type": "Article", "headline": title, "description": desc,
+               "image": [SITE + "/assets/guides/%s-og.jpg" % g[2]], "dateModified": g[5],
+               "mainEntityOfPage": SITE + path,
+               "author": {"@type": "Person", "name": "Jeff Humble", "url": SITE + "/about"},
+               "publisher": {"@type": "Organization", "name": "Pigrosoft", "url": "https://pigrosoft.com/"}})
+
+def page(path, title, desc, body, crumb=None, robots=None, extra=""):
+    extra = (breadcrumb(crumb, path) if crumb else "") + extra
     if robots:
         extra += '<meta name="robots" content="%s">\n' % robots
-    html = head(title, desc, path, extra) + HEADER + "\n<main class=\"page article\">\n" + body.strip() + "\n</main>\n" + FOOTER + "\n</body>\n</html>\n"
+    og, kind = None, "website"
+    if path in G.BY_PATH:
+        g = G.BY_PATH[path]
+        og, kind = SITE + "/assets/guides/%s-og.jpg" % g[2], "article"
+        extra += guide_jsonld(path, title, desc)
+        hero = '<img class="guide-hero" src="/assets/guides/%s.webp" srcset="/assets/guides/%s-small.webp 672w, /assets/guides/%s.webp 1344w" sizes="(max-width: 760px) 90vw, 680px" width="1344" height="752" alt="%s">' % (g[2], g[2], g[2], g[3])
+        body = '<p class="crumbs"><a href="/guides">Guides</a> <span>Updated %s</span></p>\n' % nice_date(g[5]) + body.strip().replace(CTA, CTA + "\n" + hero, 1)
+    html = head(title, desc, path, extra, og, kind) + HEADER + "\n<main class=\"page article\">\n" + body.strip() + "\n</main>\n" + FOOTER + "\n</body>\n</html>\n"
     (ROOT / (path.strip("/") + ".html")).write_text(html, encoding="utf-8")
 
 CTA = '<p class="cta"><a class="btn btn-primary btn-lg" href="/">Remove a background</a></p>'
 
 def related(skip):
-    items = "".join('<li><a href="%s">%s</a></li>' % g for g in GUIDES if g[0] != skip)
-    return '<h2>More guides</h2>\n<ul>%s</ul>' % items
+    pool = [G.TOP] + (G.COMPARE if skip in [g[0] for g in G.COMPARE] else G.HOWTO + G.COMPARE[-1:])
+    items = "".join('<li><a href="%s">%s</a></li>' % (g[0], g[1]) for g in pool if g[0] != skip)
+    return '<h2>More guides</h2>\n<ul>%s<li><a href="/guides">All guides</a></li></ul>' % items
+
+def faq_block(items):
+    return '<h2>Common questions</h2>\n<div class="faq-list">\n%s\n</div>' % "\n".join('<details><summary>%s</summary><p>%s</p></details>' % qa for qa in items)
+
+def faq_ld(items):
+    return ld({"@context": "https://schema.org", "@type": "FAQPage",
+               "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": re.sub(r"<[^>]+>", "", a)}} for q, a in items]})
 
 # ---------------------------------------------------------------- home FAQ (visible text and JSON-LD come from here)
 FAQ = [
@@ -270,6 +305,123 @@ page("/product-photo-background-remover",
 """ + related("/product-photo-background-remover") + "\n" + CTA,
      crumb="Product photo backgrounds")
 
+# ---------------------------------------------------------------- comparisons, top ten, devices and the hub (content in guides.py)
+for v in G.VS:
+    rows = "".join('<tr><th scope="row">%s</th><td>%s</td><td>%s</td></tr>\n' % (n, G.OUR_ROWS.get(ours, ours), theirs) for n, ours, theirs in v["rows"])
+    page(v["path"], v["title"], v["desc"], f"""
+<h1>{v["h1"]}</h1>
+<p class="lead">{v["lead"]}</p>
+""" + CTA + f"""
+<h2>Side by side</h2>
+<div class="table-wrap"><table class="cmp">
+<thead><tr><th scope="col"><span class="sr">Feature</span></th><th scope="col">Background Killer</th><th scope="col">{v["name"]}</th></tr></thead>
+<tbody>
+{rows}</tbody>
+</table></div>
+{G.DISCLOSURE}
+{v["body"].strip()}
+<h2>Which one should you use?</h2>
+<p><strong>Background Killer</strong> if {v["us"]}</p>
+<p><strong>{v["name"]}</strong> if {v["them"]}</p>
+{faq_block(v["faq"])}
+""" + related(v["path"]) + "\n" + CTA, crumb=G.BY_PATH[v["path"]][1], extra=faq_ld(v["faq"]))
+
+top_rows = "".join('<tr><td>%d</td><th scope="row"><a href="#tool-%d">%s</a></th><td>%s</td><td>%s</td><td>%s</td></tr>\n' % ((i + 1, i + 1) + t) for i, t in enumerate(G.TOP_TABLE))
+top_items = "\n".join('<h2 id="tool-%d">%d. %s</h2>\n<p class="best">%s</p>\n<p>%s</p>\n<p><strong>Good for:</strong> %s</p>\n<p><a href="%s"%s>%s</a></p>' % (
+    i + 1, i + 1, n, tag, text, good, url, "" if url == "/" else ' rel="noopener"', "Open Background Killer" if url == "/" else "Visit " + n) for i, (n, url, tag, text, good) in enumerate(G.TOP_ITEMS))
+page(G.TOP[0], G.TOP_TITLE, G.TOP_DESC, """
+<h1>The 10 best free background removers</h1>
+<p class="lead">Background Killer is the best free background remover if you want full-size cutouts without an account or a daily limit. Adobe Express is a good second if you already have an Adobe login, and Pixelcut is third with three full-size downloads a day. All ten are below, ranked by what you get before anyone asks for money.</p>
+""" + CTA + f"""
+<h2>The list at a glance</h2>
+<div class="table-wrap"><table class="cmp cmp-wide">
+<thead><tr><th scope="col">#</th><th scope="col">Tool</th><th scope="col">Free</th><th scope="col">Account</th><th scope="col">Best for</th></tr></thead>
+<tbody>
+{top_rows}</tbody>
+</table></div>
+{G.TOP_DISCLOSURE}
+<h2>How we ranked them</h2>
+<p>By the free plan, in this order: how many photos you can do, how large the download is, whether you need an account, and whether the free results can be used for work. Tools that are mainly a trial or a paid plan come lower, even when the paid version is excellent.</p>
+{top_items}
+<h2>How to pick one</h2>
+<p>Start with where the photo is going. For print, a shop or a large collage, size matters most, so choose a tool that gives you the original resolution. For a chat sticker, almost anything on this list will do. If the photo is private or a product is unreleased, use a tool that works on your own device.</p>
+{faq_block(G.TOP_FAQ)}
+""" + related(G.TOP[0]) + "\n" + CTA, crumb=G.TOP[1],
+     extra=faq_ld(G.TOP_FAQ) + ld({"@context": "https://schema.org", "@type": "ItemList", "name": "The 10 best free background removers", "numberOfItems": 10,
+         "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": t[0], "url": SITE + G.TOP[0] + "#tool-%d" % (i + 1)} for i, t in enumerate(G.TOP_ITEMS)]}))
+
+DEV = "/remove-background-iphone-mac-windows-android"
+page(DEV, G.DEV_TITLE, G.DEV_DESC, """
+<h1>Remove a background on any device</h1>
+<p class="lead">Your phone or computer can probably cut out a photo already. Here is where the button is on iPhone, iPad, Mac, Windows and Android, and one way that works the same on all of them.</p>
+""" + CTA + """
+<nav class="jump" aria-label="On this page"><a href="#iphone">iPhone</a><a href="#ipad">iPad</a><a href="#mac">Mac</a><a href="#windows">Windows</a><a href="#android">Android</a><a href="#any">Any device</a></nav>
+<h2 id="iphone">iPhone</h2>
+<p>The quick way is in Photos. Apple calls it <a href="https://support.apple.com/guide/iphone/lift-a-subject-from-the-photo-background-iphfe4809658/ios" rel="noopener">lifting the subject</a>.</p>
+<ol>
+<li>Open the photo in full screen.</li>
+<li>Touch and hold the subject until an outline appears around it.</li>
+<li>Tap Copy or Copy Subject, then paste it into a message, note or email.</li>
+</ol>
+<p>To remove the background from the file itself, <a href="https://support.apple.com/en-ca/guide/iphone/iphf1900dea2/ios" rel="noopener">open it in the Preview app</a>, tap the More button, then tap Remove Background. The option appears when Preview finds a clear subject.</p>
+<h2 id="ipad">iPad</h2>
+<p>Open the image in <a href="https://support.apple.com/guide/ipad/remove-the-background-from-an-image-ipad5338a199/ipados" rel="noopener">Preview</a>, tap the More button and choose Remove Background.</p>
+<h2 id="mac">Mac</h2>
+<ol>
+<li>Open the image in <a href="https://support.apple.com/guide/preview/remove-a-background-or-extract-an-image-prvw15636/mac" rel="noopener">Preview</a>.</li>
+<li>Click the Remove Background button.</li>
+<li>Click Convert if Preview asks to turn the file into a PNG. To keep your original, click Cancel and choose File &gt; Duplicate first.</li>
+</ol>
+<p>For a file in Finder, right-click it and choose Quick Actions &gt; Remove Background. The cutout is saved in the same folder.</p>
+<h2 id="windows">Windows</h2>
+<ol>
+<li>Open the image in Paint on Windows 11.</li>
+<li>Click Remove background in the toolbar.</li>
+<li>Save the result as a PNG to keep it transparent.</li>
+</ol>
+<p>In Word or PowerPoint, select the picture and choose <a href="https://support.microsoft.com/en-us/office/graphics-visuals/cut-out-part-of-a-picture" rel="noopener">Picture Format &gt; Remove Background</a>. You can then mark areas to keep or remove.</p>
+<h2 id="android">Android</h2>
+<p>On a Samsung Galaxy phone, open the photo in Gallery, then tap and hold the subject for a moment. It lifts off the background, ready to copy or share. Other Android phones vary by maker, so the browser is the reliable route.</p>
+<h2 id="any">The same steps on every device</h2>
+<p>Background Killer runs in the browser, so it looks the same everywhere, and your photo stays on your device just as it does with the built-in tools.</p>
+<ol>
+<li>Open <a href="/">backgroundkiller.com</a> and add your photo.</li>
+<li>Wait for the cutout. The first visit downloads the model once, about 47 MB, so use Wi-Fi on a phone.</li>
+<li>Brush the edge with Erase or Restore if it needs it.</li>
+<li>Press Download full size.</li>
+</ol>
+<h2>Built-in tool or browser?</h2>
+<div class="table-wrap"><table class="cmp">
+<thead><tr><th scope="col">You want to</th><th scope="col">Use</th></tr></thead>
+<tbody>
+<tr><th scope="row">Send a friend a sticker of the dog</th><td>The phone's own tool</td></tr>
+<tr><th scope="row">Fix a missing ear or a leftover patch</th><td>Background Killer, with Erase and Restore</td></tr>
+<tr><th scope="row">Cut out 20 photos and get a zip</th><td>Background Killer</td></tr>
+<tr><th scope="row">Put the subject on white or a color</th><td>Background Killer</td></tr>
+<tr><th scope="row">Try again when the cut is wrong</th><td>Background Killer, with Try other ways</td></tr>
+</tbody>
+</table></div>
+""" + faq_block(G.DEV_FAQ) + "\n" + related(DEV) + "\n" + CTA, crumb="Remove a background on any device", extra=faq_ld(G.DEV_FAQ))
+
+def card(g, big=False):
+    return ('<a class="card%s" href="%s"><img src="/assets/guides/%s%s.webp" alt="" width="672" height="376"%s><span class="card-text"><strong>%s</strong><span>%s</span></span></a>'
+            % (" card-big" if big else "", g[0], g[2], "" if big else "-small", "" if big else ' loading="lazy"', g[1], g[4]))
+
+page("/guides", "Background Removal Guides and Comparisons | Background Killer",
+     "Guides to removing photo backgrounds: the best free tools, side-by-side comparisons with Canva, Photoroom and Adobe Express, and steps for every device.",
+     """
+<h1>Guides</h1>
+<p class="lead">How to get rid of a background, which tool to use, and what the free plans really give you.</p>
+""" + card(G.TOP, True) + """
+<h2>How to</h2>
+<div class="cards">""" + "\n".join(card(g) for g in G.HOWTO) + """</div>
+<h2>Compare tools</h2>
+<div class="cards">""" + "\n".join(card(g) for g in G.COMPARE) + "</div>\n", crumb="Guides",
+     extra=ld({"@context": "https://schema.org", "@type": "CollectionPage", "name": "Guides", "url": SITE + "/guides",
+               "hasPart": [{"@type": "Article", "headline": g[1], "url": SITE + g[0]} for g in G.ALL]}))
+p = ROOT / "guides.html"
+p.write_text(p.read_text(encoding="utf-8").replace('<main class="page article">', '<main class="page article hub">'), encoding="utf-8")
+
 # Self-hosters: python3 scripts/build_pages.py --no-counter leaves out our visit counter.
 if "--no-counter" in sys.argv:
     FOOTER = FOOTER.replace(COUNTER, "")
@@ -436,7 +588,7 @@ page("/licenses",
 <li><strong>Inter</strong>, by the Inter Project Authors, used for text. SIL Open Font License 1.1. <a href="/licenses/inter-OFL-1.1.txt">License text</a>.</li>
 </ul>
 <h2>Images</h2>
-<p>The illustration of Claw and the alley photograph on the home page were made with AI image tools for this site. They are not photographs of real places or animals. The sample photo of a ragdoll kitten is by Arjunmz, shared under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a> and available on <a href="https://commons.wikimedia.org/wiki/File:Ragdoll_kitten_on_the_prowl_2017_(cropped_2022).jpg" rel="noopener">Wikimedia Commons</a>. It is resized here.</p>
+<p>The illustration of Claw, the alley photograph on the home page and the pictures in the guides were made with AI image tools for this site. They are not photographs of real places or animals. The sample photo of a ragdoll kitten is by Arjunmz, shared under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a> and available on <a href="https://commons.wikimedia.org/wiki/File:Ragdoll_kitten_on_the_prowl_2017_(cropped_2022).jpg" rel="noopener">Wikimedia Commons</a>. It is resized here.</p>
 <h2>Questions</h2>
 <p>If you think something here is credited wrongly, please write to <a href="mailto:support@pigrosoft.com">support@pigrosoft.com</a>.</p>
 """, robots="index,follow")
@@ -454,16 +606,19 @@ html404 = html404.replace('c.js" defer>', 'c.js" defer data-status="404">')
 (ROOT / "404.html").write_text(html404, encoding="utf-8")
 
 # ---------------------------------------------------------------- sitemap and robots
-paths = ["/"] + [g[0] for g in GUIDES] + [l[0] for l in LEGAL if l[0].startswith("/")]
+dates = {"/": "2026-12-25", "/guides": max(g[5] for g in G.ALL), "/privacy": "2026-12-25", "/licenses": "2026-12-25"}
+dates.update({g[0]: g[5] for g in G.ALL})
+paths = ["/", "/guides"] + [g[0] for g in G.ALL] + [l[0] for l in LEGAL if l[0].startswith("/")]
 sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
 for p in paths:
-    sm += "  <url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n" % (SITE, p, "2026-12-25" if p in ("/", "/remove-bg-alternative") else "2026-11-17")
+    sm += "  <url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n" % (SITE, p, dates.get(p, "2026-11-17"))
 sm += "</urlset>\n"
 (ROOT / "sitemap.xml").write_text(sm, encoding="utf-8")
 (ROOT / "robots.txt").write_text("User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % SITE, encoding="utf-8")
 
 # ---------------------------------------------------------------- refresh index.html
 idx = (ROOT / "index.html").read_text(encoding="utf-8")
+idx = re.sub(r"<header class=\"site-header\">.*?</header>", lambda m: HEADER.replace(' style="border-bottom:1px solid var(--line)"', ""), idx, flags=re.S)
 idx = re.sub(r"<footer class=\"site-footer\">.*?</footer>", lambda m: FOOTER, idx, flags=re.S)
 idx = re.sub(r"(<!-- faq:start -->).*?(<!-- faq:end -->)", lambda m: m.group(1) + "\n" + faq_html() + "\n        " + m.group(2), idx, flags=re.S)
 idx = re.sub(r"(<!-- jsonld:start -->).*?(<!-- jsonld:end -->)", lambda m: m.group(1) + "\n" + home_jsonld() + "\n" + m.group(2), idx, flags=re.S)

@@ -5,7 +5,7 @@ var CACHE = 'background-killer-site-v1';
 var SCOPE = self.registration.scope;
 var PRECACHE = [
   './', 'about', 'privacy', 'imprint', 'terms', 'licenses',
-  'remove-bg-alternative', 'remove-background-from-image', 'make-png-transparent', 'product-photo-background-remover',
+  'guides', 'remove-bg-alternative', 'remove-background-from-image', 'make-png-transparent', 'product-photo-background-remover',
   'styles.css', 'app.js', 'engine.js', 'worker.js', 'matte.js', 'box.wasm', 'version.js', 'jszip.min.js',
   'ort/ort.wasm.min.js', 'ort/ort-wasm-simd-threaded.mjs', 'ort/ort-wasm-simd-threaded.wasm',
   'ort/gpu/ort.webgpu.min.js', 'ort/gpu/ort-wasm-simd-threaded.asyncify.mjs',
