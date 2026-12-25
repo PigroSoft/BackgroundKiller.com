@@ -2,6 +2,10 @@
 
 The version number and date live in `public/version.js`. To release, change them there and add an entry here. Keep `public/CHANGELOG.txt` the same as this file.
 
+## 1.0.31, 25 December 2026
+
+- Guide pages start with the headline. The updated date is now at the end.
+
 ## 1.0.30, 25 December 2026
 
 - New guides section, with comparisons against Canva, Photoroom, Adobe Express, Pixelcut and Picsart, a list of the 10 best free background removers, and steps for removing a background on iPhone, iPad, Mac, Windows and Android.

@@ -436,8 +436,7 @@ details.fold > summary:hover { background: #ffffff08; }
 
 /* Guides */
 .guide-hero { display: block; width: 100%; height: auto; border-radius: 12px; margin: 8px 0 28px; background: #0b0b0c; }
-.crumbs { display: flex; justify-content: space-between; gap: 16px; margin: 4px 0 0; font-size: 14px; }
-.page .crumbs span { color: var(--muted); }
+.page .updated { margin-top: 32px; font-size: 14px; color: var(--muted); }
 .page .note { font-size: 14px; color: var(--muted); }
 .page .best { margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .table-wrap { overflow-x: auto; margin: 12px 0; }

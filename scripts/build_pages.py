@@ -105,7 +105,7 @@ def page(path, title, desc, body, crumb=None, robots=None, extra=""):
         og, kind = SITE + "/assets/guides/%s-og.jpg" % g[2], "article"
         extra += guide_jsonld(path, title, desc)
         hero = '<img class="guide-hero" src="/assets/guides/%s.webp" srcset="/assets/guides/%s-small.webp 672w, /assets/guides/%s.webp 1344w" sizes="(max-width: 760px) 90vw, 680px" width="1344" height="752" alt="%s">' % (g[2], g[2], g[2], g[3])
-        body = '<p class="crumbs"><a href="/guides">Guides</a> <span>Updated %s</span></p>\n' % nice_date(g[5]) + body.strip().replace(CTA, CTA + "\n" + hero, 1)
+        body = body.strip().replace(CTA, CTA + "\n" + hero, 1) + '\n<p class="updated">Updated %s</p>' % nice_date(g[5])
     html = head(title, desc, path, extra, og, kind) + HEADER + "\n<main class=\"page article\">\n" + body.strip() + "\n</main>\n" + FOOTER + "\n</body>\n</html>\n"
     (ROOT / (path.strip("/") + ".html")).write_text(html, encoding="utf-8")
 
