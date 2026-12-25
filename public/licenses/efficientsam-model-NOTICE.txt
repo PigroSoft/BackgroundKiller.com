@@ -1,0 +1,9 @@
+EfficientSAM-Ti model
+Copyright (c) Yunyang Xiong and the EfficientSAM authors.
+Licensed under the Apache License, Version 2.0 (see apache-2.0.txt).
+Source: https://github.com/yformer/EfficientSAM
+Paper: Xiong et al., "EfficientSAM: Leveraged Masked Image Pretraining for Efficient Segment Anything", CVPR 2024.
+
+Changes: the large weights of the authors' ONNX files are stored as 8-bit
+integers with one scale per channel. They are turned back into full-precision
+numbers before use, and all maths runs in full precision.

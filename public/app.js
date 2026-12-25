@@ -483,7 +483,7 @@
   }
   /* One button tries every other way in the background. Each result shows as a small preview, so people pick by eye
      instead of guessing what a method does. Keeping proportions only differs for wide or tall photos. */
-  var WAYS = { standard: 'First try', zoom: 'Zoomed in', flip: 'Double checked', contrast: 'More contrast', keep: 'Proportions kept' };
+  var WAYS = { tap: 'Your pick', standard: 'First try', zoom: 'Zoomed in', flip: 'Double checked', contrast: 'More contrast', keep: 'Proportions kept' };
   function waysFor(it) {
     var r = it.w / it.h, list = ['zoom', 'flip', 'contrast'];
     if (r > 1.25 || r < 0.8) list.push('keep');
@@ -511,9 +511,12 @@
   function renderWays(it, ok) {
     var box = $('ways'), btn = $('tryOthers');
     var list = ok ? ['standard'].concat(waysFor(it)) : [];
+    if (ok && it.masks.tap) list.unshift('tap');
     var tried = ok && list.some(function (m) { return m !== 'standard' && (it.masks[m] || (it.tries && it.tries.indexOf(m) >= 0) || it.running === m); });
     var working = ok && ((it.tries && it.tries.length) || it.running);
-    btn.hidden = tried; btn.disabled = !ok;
+    var others = ok && waysFor(it).some(function (m) { return it.masks[m] || (it.tries && it.tries.indexOf(m) >= 0) || it.running === m; });
+    btn.hidden = others; btn.disabled = !ok; $('pointBtn').disabled = !ok || !!picking;
+    if (!others) list = list.filter(function (m) { return m === 'tap' || m === 'standard'; });
     $('waysSub').textContent = tried ? (working ? 'Trying other ways. Pick the one that looks best.' : 'Pick the one that looks best.') : 'Not happy with the cut? Try a few other ways, then pick the one that looks best.';
     box.hidden = !tried; if (!tried) { box.innerHTML = ''; return; }
     var key = it.id + '|' + it.method + '|' + list.map(function (m) { return m + (it.masks[m] ? 1 : 0); }).join(',');
@@ -655,6 +658,7 @@
     $('divider').hidden = !(v > 0 && v < 100);
   }
   function select(it) {
+    if (picking && picking.it !== it) endPick();
     current = it; $('exampleView').hidden = true; $('piece').hidden = false;
     setReveal(0); $('reveal').value = 0;
     render(); renderTray();
@@ -664,6 +668,7 @@
   function render(fast) {
     var it = current; if (!it) return;
     var view = $('view'), piece = $('piece');
+    if (picking && picking.it === it) { drawPick(); updateButtons(); return; }
     if (!fast) {
       if (it.status !== 'done' && opts.tool !== 'none') setTool('none');
       updateButtons();
@@ -746,6 +751,7 @@
   function label(s) { return { queued: 'Waiting', cutting: 'Cutting', done: 'Ready', error: 'Failed' }[s]; }
   function removeItem(it) {
     if (it.status === 'cutting') { toast('Wait for this one to finish, then remove it.'); return; }
+    if (picking && picking.it === it) endPick();
     items = items.filter(function (x) { return x !== it; });
     if (current === it) {
       current = items[items.length - 1] || null;
@@ -764,13 +770,14 @@
       var el = $(p[0]); el.disabled = !ok; el.innerHTML = p[1] + (size ? '<small>' + size + '</small>' : '');
     });
     $('copyOne').disabled = !ok; $('copyOneM').disabled = !ok;
-    $('actionbar').hidden = !ok || lockupInView;
+    $('actionbar').hidden = !ok || lockupInView || !!picking;
+    $('lockup').hidden = !!picking;
     /* Say plainly which mode the editor is in, so it reads as an edit screen once the cutout is ready. */
     var mode = !ok ? 'cutting' : opts.tool === 'erase' ? 'erase' : opts.tool === 'restore' ? 'restore' : 'edit';
     $('mat').dataset.mode = mode;
-    $('modeText').textContent = mode === 'edit' ? 'Edit mode' : mode === 'erase' ? 'Erase brush' : mode === 'restore' ? 'Restore brush' : (it ? label(it.status) : 'Cutting');
+    $('modeText').textContent = picking ? 'Point at it' : mode === 'edit' ? 'Edit mode' : mode === 'erase' ? 'Erase brush' : mode === 'restore' ? 'Restore brush' : (it ? label(it.status) : 'Cutting');
     var note = $('editNote'); note.hidden = !ok;
-    note.textContent = mode === 'erase' ? 'Paint over anything that should go.' : mode === 'restore' ? 'Paint over parts the cutout lost. The faded area shows what was removed.' : 'Cutout ready. Drag the slider to compare, then fix anything it missed.';
+    note.textContent = picking ? pickNote() : mode === 'erase' ? 'Paint over anything that should go.' : mode === 'restore' ? 'Paint over parts the cutout lost. The faded area shows what was removed.' : 'Cutout ready. Drag the slider to compare, then fix anything it missed.';
     document.body.classList.toggle('working', items.length > 0);
     var nd = items.filter(function (i) { return i.status === 'done'; }).length;
     $('saveAll').disabled = nd < 2; $('saveAll').textContent = nd >= 2 ? 'Download all ' + nd + ' as .zip' : 'Download all as .zip';
@@ -808,6 +815,7 @@
   }
   viewEl.addEventListener('pointerdown', function (e) {
     var it = current;
+    if (picking) { pickDown(e); return; }
     if (!it || it.status !== 'done' || opts.tool === 'none' || !viewBox) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
@@ -818,12 +826,13 @@
     moveRing(e); schedule();
   });
   viewEl.addEventListener('pointermove', function (e) {
+    if (picking) { pickMove(e); return; }
     moveRing(e);
     if (!painting || !viewBox) return;
     painting.pts.push(pointFromEvent(e)); schedule();
   });
-  viewEl.addEventListener('pointerup', endStroke);
-  viewEl.addEventListener('pointercancel', endStroke);
+  viewEl.addEventListener('pointerup', function (e) { if (picking) pickUp(e); else endStroke(); });
+  viewEl.addEventListener('pointercancel', function () { if (picking) { picking.drag = null; drawPick(); } else endStroke(); });
   viewEl.addEventListener('pointerleave', function () { if (!painting) ring.hidden = true; });
 
   function afterEdit() { if (current) current.thumb = null; render(); renderTray(); }
@@ -839,6 +848,119 @@
   });
   document.querySelectorAll('input[name="tool"]').forEach(function (r) { r.onchange = function () { setTool(r.value); render(); }; });
   $('brush').oninput = function () { opts.brush = +this.value; $('brushOut').textContent = opts.brush + ' px'; };
+
+  /* ---------- Point at it: tap or box what should stay, for photos the automatic cut gets wrong ---------- */
+  var picking = null;
+  function startPick() {
+    var it = current; if (!it || it.status !== 'done' || picking) return;
+    if (opts.tool !== 'none') setTool('none');
+    setReveal(0); $('reveal').value = 0;
+    var p = picking = { it: it, points: [], box: null, mask: null, drag: null, state: 'reading', asked: 0 };
+    $('compare').hidden = true; $('pickBar').hidden = false;
+    $('keepIt').checked = true; $('piece').classList.add('picking'); busy(false);
+    loadImg(it).then(function () {
+      if (picking !== p) return;
+      render(); $('mat').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      return readPick(p);
+    }).then(function () {
+      if (picking !== p) return;
+      p.state = 'ready'; render();
+      if (p.box || p.points.length) askPick(p);
+    }).catch(function (e) { if (picking === p) { console.error(e); endPick(); render(); toast('Pointing did not start: ' + e.message); } });
+    render();
+  }
+  function readPick(p) {
+    return BKTap.read(BASE, p.it.id, function () {
+      var c = newCanvas(SIZE, SIZE), x = ctx2d(c); x.drawImage(p.it.img, 0, 0, SIZE, SIZE);
+      return new Uint8ClampedArray(x.getImageData(0, 0, SIZE, SIZE).data.buffer);
+    });
+  }
+  function endPick() {
+    picking = null; $('pickBar').hidden = true; $('piece').classList.remove('picking');
+  }
+  function pickNote() {
+    var p = picking;
+    if (p.state === 'reading') return 'Getting a good look at the photo. You can tap already.';
+    if (!p.box && !p.points.length) return 'Drag a box around what you want to keep, or tap it.';
+    return 'Tap anything that is missing. For bits that should go, pick Remove and tap them.';
+  }
+  async function askPick(p) {
+    var n = ++p.asked;
+    try {
+      var mask = await BKTap.pick(p.it.id, p.points, p.box);
+      if (picking !== p || n !== p.asked) return;
+      p.mask = mask; p.shade = null; render();
+    } catch (e) { if (picking === p) toast(e.message); }
+  }
+  function changed(p) {
+    if (!p.box && !p.points.length) { p.mask = null; p.shade = null; p.asked++; }
+    else if (p.state === 'ready') askPick(p);
+    render();
+  }
+  function drawPick() {
+    var p = picking, it = p.it, view = $('view'); if (!it.img) return;
+    var s = Math.min(1, 1600 / Math.max(it.w, it.h)), W = Math.max(1, Math.round(it.w * s)), H = Math.max(1, Math.round(it.h * s));
+    if (view.width !== W || view.height !== H) { view.width = W; view.height = H; }
+    var ctx = view.getContext('2d'); ctx.globalAlpha = 1; ctx.drawImage(it.img, 0, 0, W, H);
+    if (p.mask) {
+      /* Darken what will be cut away. */
+      if (!p.shade) {
+        var c = newCanvas(SIZE, SIZE), x = c.getContext('2d'), id = x.createImageData(SIZE, SIZE);
+        for (var i = 0, j = 0; i < p.mask.length; i++, j += 4) id.data[j + 3] = (255 - p.mask[i]) * 0.78;
+        x.putImageData(id, 0, 0); p.shade = c;
+      }
+      ctx.drawImage(p.shade, 0, 0, W, H);
+    }
+    var css = view.getBoundingClientRect().width || W, u = W / css;
+    var box = p.drag && p.drag.moved ? dragBox(p.drag) : p.box;
+    if (box) {
+      ctx.lineWidth = 2 * u; ctx.strokeStyle = '#fff'; ctx.setLineDash([8 * u, 6 * u]);
+      ctx.strokeRect(box[0] * W, box[1] * H, (box[2] - box[0]) * W, (box[3] - box[1]) * H); ctx.setLineDash([]);
+    }
+    p.points.forEach(function (q) {
+      ctx.beginPath(); ctx.arc(q.x * W, q.y * H, 7 * u, 0, Math.PI * 2);
+      ctx.fillStyle = q.keep ? '#2fbf71' : '#e94435'; ctx.fill();
+      ctx.lineWidth = 2 * u; ctx.strokeStyle = '#fff'; ctx.stroke();
+    });
+    $('pickUse').disabled = !p.mask; $('pickBack').disabled = !p.box && !p.points.length;
+  }
+  function frac(e) {
+    var r = $('view').getBoundingClientRect();
+    return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+  }
+  function dragBox(d) { return [Math.min(d.a[0], d.b[0]), Math.min(d.a[1], d.b[1]), Math.max(d.a[0], d.b[0]), Math.max(d.a[1], d.b[1])]; }
+  function pickDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    try { $('view').setPointerCapture(e.pointerId); } catch (x) {}
+    picking.drag = { a: frac(e), b: frac(e), x: e.clientX, y: e.clientY, moved: false };
+  }
+  function pickMove(e) {
+    var d = picking.drag; if (!d) return;
+    d.b = frac(e);
+    if (Math.abs(e.clientX - d.x) > 14 || Math.abs(e.clientY - d.y) > 14) d.moved = true;
+    if (d.moved) drawPick();
+  }
+  function pickUp(e) {
+    var p = picking, d = p.drag; if (!d) return;
+    p.drag = null; d.b = frac(e);
+    var b = dragBox(d);
+    if (d.moved && b[2] - b[0] > 0.03 && b[3] - b[1] > 0.03) { p.box = b; p.points = []; }
+    else p.points.push({ x: d.a[0], y: d.a[1], keep: $('keepIt').checked });
+    changed(p);
+  }
+  $('pointBtn').onclick = startPick;
+  $('pickBack').onclick = function () { var p = picking; if (!p) return; if (p.points.length) p.points.pop(); else p.box = null; changed(p); };
+  $('pickCancel').onclick = function () { endPick(); render(); };
+  $('pickUse').onclick = function () {
+    var p = picking; if (!p || !p.mask) return;
+    var it = p.it; endPick();
+    /* No colour-based edge cleanup here: on the busy photos this is for, it drags the backdrop back in. */
+    it.masks.tap = p.mask; it.mattes.tap = null;
+    if (it.wayThumbs) delete it.wayThumbs.tap;
+    $('ways').dataset.key = '';
+    setMethod('tap');
+  };
 
   /* ---------- Export ---------- */
   function toBlob(c) {

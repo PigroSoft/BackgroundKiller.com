@@ -7,6 +7,7 @@ A free background remover that runs entirely in your browser. There is no server
 ![The Background Killer home page](docs/screenshot.jpg)
 
 ## What it does
+- **Point at what to keep** for hard photos: draw a box or tap, using a small second model (EfficientSAM-Ti, Apache-2.0, 11 MB, fetched on first use).
 - **Cuts out the subject** with the ISNet general-use model, in the browser, with no account, watermark or limit.
 - **Keeps fine detail.** A refinement step in `public/matte.js` turns the model's coarse mask into a real alpha matte at working resolution, so fur, hair and whiskers survive. It snaps the mask to the photo's edges with a guided filter, solves each uncertain pixel by unmixing it into subject and background colour, cleans the colour at the rim so the old background leaves no halo, and drops faint smears that run off the edge of the photo.
 - **Previews on a transparent checkerboard** by default. Switch the preview to a dark mat, and choose a transparent, white, black or custom colour background for the download.

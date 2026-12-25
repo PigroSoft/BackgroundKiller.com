@@ -102,6 +102,17 @@
             <input type="range" id="reveal" min="0" max="100" value="0" aria-label="Drag to compare with the original photo">
             <span>Original</span>
           </div>
+          <div class="pickbar" id="pickBar" hidden>
+            <div class="seg" style="--n:2" role="radiogroup" aria-label="What a tap does">
+              <input type="radio" name="pickmode" id="keepIt" value="keep" checked><label for="keepIt">Keep</label>
+              <input type="radio" name="pickmode" id="dropIt" value="drop"><label for="dropIt">Remove</label>
+            </div>
+            <div class="row3">
+              <button class="btn btn-ghost" id="pickBack" type="button" disabled>Undo</button>
+              <button class="btn btn-ghost" id="pickCancel" type="button">Cancel</button>
+              <button class="btn btn-primary" id="pickUse" type="button" disabled>Use this</button>
+            </div>
+          </div>
           <div class="busy" id="busy" hidden role="status">
             <div class="busy-card">
               <span id="busyText">Getting ready…</span>
@@ -122,6 +133,7 @@
       <aside class="rail">
         <div class="panel" id="methodPanel">
           <div class="panel-head"><h2>Something fishy?</h2><p class="panel-sub" id="waysSub">Not happy with the cut? Try a few other ways, then pick the one that looks best.</p></div>
+          <button class="btn btn-ghost tryothers" id="pointBtn" type="button" disabled>Point at what to keep</button>
           <button class="btn btn-ghost tryothers" id="tryOthers" type="button" disabled>Try other ways</button>
           <div class="ways" id="ways" role="group" aria-label="Cutouts to pick from" hidden></div>
         </div>
@@ -244,6 +256,7 @@
 <script>if(/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)){document.querySelectorAll(".pastekey").forEach(function(k){k.textContent="\u2318V"})}</script>
 <script src="jszip.min.js"></script>
 <script src="matte.js"></script>
+<script src="tap.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

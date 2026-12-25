@@ -2,6 +2,10 @@
 
 The version number and date live in `public/version.js`. To release, change them there and add an entry here. Keep `public/CHANGELOG.txt` the same as this file.
 
+## 1.0.33, 25 December 2026
+
+- New "Point at what to keep": draw a box around the subject or tap it, for photos where the automatic cutout goes wrong, such as a person on a patterned sofa.
+
 ## 1.0.32, 25 December 2026
 
 - A tidier footer: shorter and easier to read on phones.
