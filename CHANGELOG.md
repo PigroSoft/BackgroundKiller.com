@@ -2,6 +2,10 @@
 
 The version number and date live in `public/version.js`. To release, change them there and add an entry here. Keep `public/CHANGELOG.txt` the same as this file.
 
+## 1.0.32, 25 December 2026
+
+- A tidier footer: shorter and easier to read on phones.
+
 ## 1.0.31, 25 December 2026
 
 - Guide pages start with the headline. The updated date is now at the end.
